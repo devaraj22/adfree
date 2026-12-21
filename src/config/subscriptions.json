@@ -1,0 +1,58 @@
+[
+  {
+    "id": "ads-core",
+    "name": "EasyList (Ads & Banners)",
+    "description": "Primary advertisement blocking rules and page element selectors.",
+    "sourceUrl": "https://easylist.to/easylist/easylist.txt",
+    "license": "GPLv3 / CC BY-SA 3.0",
+    "enabledByDefault": true,
+    "bucket": "static",
+    "dnrRulesetId": "ads_core_static",
+    "outputRulesetPath": "rulesets/ads_core_static.json",
+    "localDataFile": "src/data/rulesets/ads-core.txt",
+    "maxStaticRules": 16000,
+    "version": "2026.12.16"
+  },
+  {
+    "id": "privacy-core",
+    "name": "EasyPrivacy & Tracking Stripping",
+    "description": "Blocks third-party trackers, analytics beacons, and strips tracking URL parameters.",
+    "sourceUrl": "https://easylist.to/easylist/easyprivacy.txt",
+    "license": "GPLv3 / CC BY-SA 3.0",
+    "enabledByDefault": true,
+    "bucket": "static",
+    "dnrRulesetId": "privacy_core_static",
+    "outputRulesetPath": "rulesets/privacy_core_static.json",
+    "localDataFile": "src/data/rulesets/privacy-core.txt",
+    "maxStaticRules": 10000,
+    "version": "2026.12.16"
+  },
+  {
+    "id": "peter-lowe",
+    "name": "Peter Lowe Ad & Tracking Servers",
+    "description": "Curated domain blocklist for ad servers, trackers, and telemetry hosts.",
+    "sourceUrl": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext",
+    "license": "CC BY-SA / Custom",
+    "enabledByDefault": true,
+    "bucket": "static",
+    "dnrRulesetId": "peter_lowe_static",
+    "outputRulesetPath": "rulesets/peter_lowe_static.json",
+    "localDataFile": "src/data/rulesets/peter-lowe.txt",
+    "maxStaticRules": 3000,
+    "version": "2026.12.16"
+  },
+  {
+    "id": "annoyances-core",
+    "name": "Overlays, Cookie Notices & Popups",
+    "description": "Hides newsletter modals, consent banners, and promotional overlays.",
+    "sourceUrl": "https://easylist-downloads.adblockplus.org/fanboy-annoyance.txt",
+    "license": "GPLv3 / CC BY-SA 3.0",
+    "enabledByDefault": false,
+    "bucket": "static",
+    "dnrRulesetId": "annoyances_core_static",
+    "outputRulesetPath": "rulesets/annoyances_core_static.json",
+    "localDataFile": "src/data/rulesets/annoyances-core.txt",
+    "maxStaticRules": 8000,
+    "version": "2026.12.16"
+  }
+]

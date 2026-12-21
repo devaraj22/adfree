@@ -1,0 +1,463 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildCosmeticIndex,
+  compileCosmeticCss,
+  formatCosmeticCss,
+  isSafeCssSelector,
+  resolveCosmeticSelectorsFromIndex,
+  resolveProceduralRulesFromIndex,
+} from '../src/core/compiler/cosmetic-compiler';
+import {
+  buildAllowlistDnrRules,
+  compileNetworkFiltersToDnr,
+  normalizeDomainInput,
+  validateDnrRule,
+} from '../src/core/compiler/dnr-compiler';
+import { buildYouTubeDnrRules } from '../src/core/youtube-rules';
+import { evaluateNetworkRequest, getRootDomain } from '../src/core/evaluator/request-evaluator';
+import { isValidDnrDomain, parseFilterList } from '../src/core/parser/abp-parser';
+import { AtomicRuleManager } from '../src/core/rules/rule-manager';
+import type { DnrRule } from '../src/core/types';
+import {
+  compileFromSettings,
+  findMatchingAllowlistEntry,
+  resolveCosmeticCssFromCache,
+} from '../src/services/engine.service';
+import { createDefaultSettings } from '../src/services/storage.service';
+import { TEST_AD_LIST, TEST_PRIVACY_LIST } from './fixtures/sample-lists';
+
+describe('AdFree Core Engine & Bug Fix Verification', () => {
+  const parsedAds = parseFilterList(TEST_AD_LIST, 'ads-test');
+  const parsedPrivacy = parseFilterList(TEST_PRIVACY_LIST, 'privacy-test');
+  const compiled = compileNetworkFiltersToDnr(
+    [...parsedAds.networkFilters, ...parsedPrivacy.networkFilters],
+    'static',
+    1
+  );
+
+  it('blocks matching network requests via requestDomains and explicit urlFilter case-sensitivity', () => {
+    const domainRes = evaluateNetworkRequest(
+      {
+        url: 'https://ad.doubleclick.net/pixel.js',
+        initiator: 'https://news.example.com',
+        resourceType: 'script',
+      },
+      compiled.rules,
+      true
+    );
+    expect(domainRes.action).toBe('block');
+    expect(domainRes.matchedRule?.condition.requestDomains).toContain('doubleclick.net');
+
+    const pathRes = evaluateNetworkRequest(
+      {
+        url: 'https://cdn.site.org/advertisements/promo-hero.png',
+        initiator: 'https://news.example.com',
+        resourceType: 'image',
+      },
+      compiled.rules,
+      true
+    );
+    expect(pathRes.action).toBe('block');
+    expect(pathRes.matchedRule?.condition.isUrlFilterCaseSensitive).toBe(false);
+  });
+
+  it('allows exception rules (@@) and compiles $document to allowAllRequests', () => {
+    const sdkRes = evaluateNetworkRequest(
+      {
+        url: 'https://doubleclick.net/allowed-sdk.js',
+        initiator: 'https://news.example.com',
+        resourceType: 'script',
+      },
+      compiled.rules,
+      true
+    );
+    expect(sdkRes.action).toBe('allow');
+    expect(sdkRes.matchedRule?.action.type).toBe('allow');
+
+    const docRule = compiled.rules.find((r) =>
+      r.condition.urlFilter?.includes('trusted-doc.example.com')
+    );
+    expect(docRule?.action.type).toBe('allowAllRequests');
+    expect(docRule?.condition.resourceTypes).toEqual(['main_frame']);
+  });
+
+  it('isolates allowlisted domains with both allowAllRequests and initiatorDomains', () => {
+    const allowRules = buildAllowlistDnrRules(['trusted-site.org'], 90001);
+    expect(allowRules).toHaveLength(2);
+    expect(allowRules[0]?.action.type).toBe('allowAllRequests');
+    expect(allowRules[1]?.action.type).toBe('allow');
+
+    const rules = [...compiled.rules, ...allowRules];
+
+    const allowedSub = evaluateNetworkRequest(
+      {
+        url: 'https://ad.doubleclick.net/pixel.js',
+        initiator: 'https://trusted-site.org/page',
+        resourceType: 'script',
+      },
+      rules,
+      true
+    );
+    const allowedDoc = evaluateNetworkRequest(
+      {
+        url: 'https://trusted-site.org/home',
+        initiator: 'https://trusted-site.org/home',
+        resourceType: 'main_frame',
+      },
+      rules,
+      true
+    );
+    const blockedOther = evaluateNetworkRequest(
+      {
+        url: 'https://ad.doubleclick.net/pixel.js',
+        initiator: 'https://other-site.org/page',
+        resourceType: 'script',
+      },
+      rules,
+      true
+    );
+
+    expect(allowedSub.action).toBe('allow');
+    expect(allowedDoc.action).toBe('allow');
+    expect(blockedOther.action).toBe('block');
+  });
+
+  it('enforces $third-party across standard and multi-part eTLDs (.co.uk)', () => {
+    expect(getRootDomain('ads.bbc.co.uk')).toBe('bbc.co.uk');
+    expect(getRootDomain('pixel.analytics-hub.co.uk')).toBe('analytics-hub.co.uk');
+
+    const firstPartyUk = evaluateNetworkRequest(
+      {
+        url: 'https://pixel.analytics-hub.co.uk/collect',
+        initiator: 'https://www.analytics-hub.co.uk/home',
+        resourceType: 'image',
+      },
+      compiled.rules,
+      true
+    );
+    const thirdPartyUk = evaluateNetworkRequest(
+      {
+        url: 'https://pixel.analytics-hub.co.uk/collect',
+        initiator: 'https://www.bbc.co.uk/news',
+        resourceType: 'image',
+      },
+      compiled.rules,
+      true
+    );
+
+    expect(firstPartyUk.action).toBe('allow');
+    expect(thirdPartyUk.action).toBe('block');
+  });
+
+  it('enforces $match-case exact casing', () => {
+    const exact = evaluateNetworkRequest(
+      {
+        url: 'https://case-ads.example.com/BannerAd.js',
+        initiator: 'https://news.example.com',
+        resourceType: 'script',
+      },
+      compiled.rules,
+      true
+    );
+    const lower = evaluateNetworkRequest(
+      {
+        url: 'https://case-ads.example.com/bannerad.js',
+        initiator: 'https://news.example.com',
+        resourceType: 'script',
+      },
+      compiled.rules,
+      true
+    );
+
+    expect(exact.action).toBe('block');
+    expect(lower.action).toBe('allow');
+  });
+
+  it('reports unsupported syntax and invalid DNR domain wildcards explicitly', () => {
+    expect(parsedAds.unsupported).toHaveLength(3);
+    expect(isValidDnrDomain('*.wildcard.com')).toBe(false);
+    expect(isValidDnrDomain('news.example.com')).toBe(true);
+    expect(normalizeDomainInput('https://www.Example.COM/path')).toBe('example.com');
+    expect(normalizeDomainInput('*.bad.com')).toBe('');
+  });
+
+  it('deduplicates identical filters before consuming DNR quota', () => {
+    const parsedDup = parseFilterList(
+      '||dup-ad.com^\n||dup-ad.com^\n||dup-ad.com^',
+      'test'
+    );
+    const compiledDup = compileNetworkFiltersToDnr(
+      parsedDup.networkFilters,
+      'dynamic',
+      1
+    );
+    expect(compiledDup.rules).toHaveLength(1);
+    expect(compiledDup.duplicatesRemoved).toBe(2);
+  });
+
+  it('rolls back invalid updates and rejects quota overflows', () => {
+    const mgr = new AtomicRuleManager();
+    expect(mgr.applyBucketUpdate('dynamic', compiled.rules).ok).toBe(true);
+
+    const badRule: DnrRule = {
+      id: -5,
+      priority: 1,
+      action: { type: 'block' },
+      condition: { urlFilter: '||bad.com^' },
+    };
+    const failed = mgr.applyBucketUpdate('dynamic', [badRule]);
+    expect(failed.ok).toBe(false);
+    expect(mgr.getSnapshot().dynamicRules).toHaveLength(compiled.rules.length);
+
+    const overflow = mgr.applyBucketUpdate('dynamic', compiled.rules, 2);
+    expect(overflow.ok).toBe(false);
+    expect(mgr.getSnapshot().dynamicRules).toHaveLength(compiled.rules.length);
+  });
+
+  it('builds pre-compiled cosmetic index and respects exceptions & unsafe selectors', () => {
+    const css = compileCosmeticCss(
+      [
+        ...parsedAds.cosmeticFilters,
+        {
+          kind: 'cosmetic',
+          raw: '##.editorial-callout',
+          subscriptionId: 'test',
+          isException: false,
+          domains: [],
+          excludedDomains: [],
+          selector: '.editorial-callout',
+        },
+      ],
+      'news.example.com'
+    );
+
+    expect(css).toContain('.sticky-footer-banner');
+    expect(css).toContain('.sponsored-ad-slot');
+    expect(css).not.toContain('.editorial-callout');
+    expect(isSafeCssSelector('.ad-banner')).toBe(true);
+    expect(isSafeCssSelector('.x { color: red }')).toBe(false);
+    expect(isSafeCssSelector('</style><script>')).toBe(false);
+
+    const settings = createDefaultSettings();
+    const index = buildCosmeticIndex(parsedAds.cosmeticFilters);
+    const resolved = resolveCosmeticCssFromCache(index, settings, 'news.example.com');
+    expect(resolved).toContain('.sticky-footer-banner');
+
+    const allowlisted = resolveCosmeticCssFromCache(
+      index,
+      { ...settings, allowlist: ['example.com'] },
+      'news.example.com'
+    );
+    expect(allowlisted).toBe('');
+  });
+
+  it('resolves matching allowlist entries across subdomains', () => {
+    expect(findMatchingAllowlistEntry(['example.com'], 'sub.example.com')).toBe('example.com');
+    expect(findMatchingAllowlistEntry(['example.com'], 'notexample.com')).toBeNull();
+  });
+
+  it('compiles settings from declarative catalog with pre-compiled static rulesets', () => {
+    const settings = createDefaultSettings();
+    const state = compileFromSettings(settings);
+
+    expect(state.enableStaticRulesetIds).toContain('ads_core_static');
+    expect(state.enableStaticRulesetIds).toContain('privacy_core_static');
+    expect(state.enableStaticRulesetIds).toContain('peter_lowe_static');
+    expect(state.staticRuleCount).toBeGreaterThan(10000);
+    expect(state.summary.totalActiveRules).toBeGreaterThan(10000);
+    expect(state.validationErrors).toHaveLength(0);
+    expect(state.unsupported).toHaveLength(0);
+  });
+
+  it('batches pure domain filters into requestDomains rules and supports $removeparam, $redirect, $important, and :-abp-contains', () => {
+    const list = [
+      '||ad1.example.net^$third-party',
+      '||ad2.example.net^$third-party',
+      '||*$removeparam=fbclid',
+      '||sdk.example.net/ad.js$script,redirect=noopjs',
+      '||critical-ad.example.net^$important',
+      'news.example.com#?#div:-abp-contains(Sponsored)',
+    ].join('\n');
+
+    const parsed = parseFilterList(list, 'upgrade-test');
+    const out = compileNetworkFiltersToDnr(parsed.networkFilters, 'dynamic', 1);
+
+    const batched = out.rules.find(
+      (r) => r.condition.requestDomains?.includes('ad1.example.net')
+    );
+    expect(batched?.condition.requestDomains).toEqual([
+      'ad1.example.net',
+      'ad2.example.net',
+    ]);
+
+    const removeParamRule = out.rules.find(
+      (r) => r.action.redirect?.transform?.queryTransform?.removeParams
+    );
+    expect(removeParamRule?.action.type).toBe('redirect');
+    expect(removeParamRule?.action.redirect?.transform?.queryTransform?.removeParams).toEqual([
+      'fbclid',
+    ]);
+    expect(removeParamRule?.condition.urlFilter).toBeUndefined();
+
+    const redirectStubRule = out.rules.find(
+      (r) => r.action.redirect?.extensionPath === '/redirects/noop.js'
+    );
+    expect(redirectStubRule?.action.type).toBe('redirect');
+
+    const importantRule = out.rules.find(
+      (r) => r.condition.requestDomains?.includes('critical-ad.example.net')
+    );
+    expect(importantRule?.priority).toBe(50);
+
+    const cosmeticIdx = buildCosmeticIndex(parsed.cosmeticFilters);
+    const procedural = resolveProceduralRulesFromIndex(cosmeticIdx, 'news.example.com');
+    expect(procedural).toHaveLength(1);
+    expect(procedural[0]?.baseSelector).toBe('div');
+    expect(procedural[0]?.containsText).toBe('Sponsored');
+  });
+
+  it('cancels matching rules with $badfilter, batches $removeparam, fixes image nooptext MIME, and rejects extended cosmetic syntax', () => {
+    const list = [
+      '||blocked-by-badfilter.example.com/ad.js$script',
+      '||blocked-by-badfilter.example.com/ad.js$script,badfilter',
+      '@@||ekitan.com/transit/js/ticket-analytics.js$~third-party',
+      '@@||ekitan.com/transit/js/ticket-analytics.js$badfilter,~third-party',
+      '||*$removeparam=utm_source',
+      '||*$removeparam=fbclid',
+      '||*$removeparam=gclid',
+      '||pixel.example.net/track$image,redirect=nooptext',
+      '||shop.example.com/price?amt=$100',
+      'example.com##:-abp-properties(base64)',
+      'example.com##body[style="opacity: 0;"]:style(opacity: 1 !important;)',
+    ].join('\n');
+
+    const parsed = parseFilterList(list, 'fixes-test');
+    expect(parsed.cosmeticFilters).toHaveLength(0);
+    expect(parsed.unsupported).toHaveLength(2);
+
+    const out = compileNetworkFiltersToDnr(parsed.networkFilters, 'dynamic', 1);
+    expect(
+      out.rules.some((r) => r.condition.urlFilter?.includes('blocked-by-badfilter'))
+    ).toBe(false);
+    expect(out.rules.some((r) => r.condition.urlFilter?.includes('ekitan.com'))).toBe(false);
+
+    const removeParamRules = out.rules.filter(
+      (r) => r.action.redirect?.transform?.queryTransform?.removeParams
+    );
+    expect(removeParamRules).toHaveLength(1);
+    expect(removeParamRules[0]?.action.redirect?.transform?.queryTransform?.removeParams).toEqual([
+      'fbclid',
+      'gclid',
+      'utm_source',
+    ]);
+
+    const imageRedirect = out.rules.find((r) =>
+      r.condition.urlFilter?.includes('pixel.example.net')
+    );
+    expect(imageRedirect?.action.redirect?.extensionPath).toBe('/redirects/1x1.gif');
+
+    const dollarPrice = out.rules.find((r) =>
+      r.condition.urlFilter?.includes('amt=$100')
+    );
+    expect(dollarPrice?.action.type).toBe('block');
+
+    // Pipe characters in the middle of urlFilter must be matched literally, not as regex alternation
+    const pipeRule: DnrRule = {
+      id: 99,
+      priority: 1,
+      action: { type: 'block' },
+      condition: { urlFilter: '/addyn|*|adtech;', isUrlFilterCaseSensitive: false },
+    };
+    const unrelated = evaluateNetworkRequest(
+      {
+        url: 'https://trusted-clean-site.example/app.js',
+        initiator: 'https://publisher.example/article',
+        resourceType: 'script',
+      },
+      [pipeRule],
+      true
+    );
+    const matching = evaluateNetworkRequest(
+      {
+        url: 'https://ad.example/addyn|x|adtech;foo',
+        initiator: 'https://publisher.example/article',
+        resourceType: 'script',
+      },
+      [pipeRule],
+      true
+    );
+    expect(unrelated.action).toBe('allow');
+    expect(matching.action).toBe('block');
+  });
+
+  it('builds valid YouTube DNR rules toggled by youtubeAdsEnabled without blocking video playback', () => {
+    const ytRules = buildYouTubeDnrRules(85001);
+    expect(ytRules.length).toBeGreaterThanOrEqual(6);
+    for (const rule of ytRules) {
+      expect(validateDnrRule(rule)).toBeNull();
+    }
+
+    const adStatusRule = ytRules.find((r) =>
+      r.condition.urlFilter?.includes('instream/ad_status.js')
+    );
+    expect(adStatusRule?.action.type).toBe('redirect');
+    expect(adStatusRule?.action.redirect?.extensionPath).toBe('/redirects/noop.js');
+
+    const playbackCheck = evaluateNetworkRequest(
+      {
+        url: 'https://rr1---sn-abc.googlevideo.com/videoplayback?id=123',
+        initiator: 'https://www.youtube.com/watch?v=test',
+        resourceType: 'media',
+      },
+      ytRules,
+      true
+    );
+    expect(playbackCheck.action).toBe('allow');
+
+    const pageadCheck = evaluateNetworkRequest(
+      {
+        url: 'https://www.youtube.com/pagead/adview?ai=abc',
+        initiator: 'https://www.youtube.com/watch?v=test',
+        resourceType: 'xmlhttprequest',
+      },
+      ytRules,
+      true
+    );
+    expect(pageadCheck.action).toBe('block');
+
+    const enabledState = compileFromSettings(createDefaultSettings());
+    expect(
+      enabledState.dynamicRules.some((r) => r._meta?.subscriptionId === 'youtube-shield')
+    ).toBe(true);
+
+    const disabledState = compileFromSettings({
+      ...createDefaultSettings(),
+      youtubeAdsEnabled: false,
+    });
+    expect(
+      disabledState.dynamicRules.some((r) => r._meta?.subscriptionId === 'youtube-shield')
+    ).toBe(false);
+  });
+
+  it('indexes positive scoped cosmetic rules in scopedByDomain and chunks CSS output', () => {
+    const parsed = parseFilterList(
+      [
+        'example.com##.ad-box',
+        'news.example.com##.sticky-ad',
+        'example.com#@#.ad-box',
+      ].join('\n'),
+      'cosmetic-map-test'
+    );
+    const index = buildCosmeticIndex(parsed.cosmeticFilters);
+    expect(index.scopedRules).toHaveLength(0);
+    expect(index.scopedByDomain?.['example.com']).toEqual(['.ad-box']);
+    expect(index.scopedByDomain?.['news.example.com']).toEqual(['.sticky-ad']);
+    expect(resolveCosmeticSelectorsFromIndex(index, 'news.example.com')).toEqual([
+      '.sticky-ad',
+    ]);
+
+    const manySelectors = Array.from({ length: 120 }, (_, i) => `.ad-slot-${i}`);
+    const css = formatCosmeticCss(manySelectors);
+    expect(css.match(/display: none !important;/g)).toHaveLength(3);
+  });
+});

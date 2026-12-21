@@ -1,0 +1,12 @@
+{
+  "protectionEnabled": true,
+  "cosmeticEnabled": true,
+  "scriptletsEnabled": true,
+  "youtubeAdsEnabled": true,
+  "showBadgeCount": true,
+  "allowlist": [],
+  "customRulesTemplate": "! Personal filter rules (Adblock Plus syntax)\n! Network block: ||ads.domain.com^$third-party\n! Strip param:   ||*$removeparam=utm_source\n! Allow rule:    @@||trusted.domain.com/sdk.js$script\n! Hide element:  domain.com##.promo-banner\n",
+  "syncIntervalMinutes": 720,
+  "remoteFetchTimeoutMs": 15000,
+  "remoteMaxBytes": 6291456
+}

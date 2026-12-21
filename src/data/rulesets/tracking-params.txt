@@ -1,0 +1,13 @@
+! AdFree Common URL Tracking Parameter Stripping
+||*$removeparam=utm_source
+||*$removeparam=utm_medium
+||*$removeparam=utm_campaign
+||*$removeparam=utm_term
+||*$removeparam=utm_content
+||*$removeparam=fbclid
+||*$removeparam=gclid
+||*$removeparam=mc_cid
+||*$removeparam=mc_eid
+||*$removeparam=_hsenc
+||*$removeparam=_hsmi
+||*$removeparam=yclid
