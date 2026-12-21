@@ -1,14 +1,9 @@
 import {
   formatCosmeticCss,
   resolveCosmeticSelectorsFromIndex,
-  resolveProceduralRulesFromIndex,
 } from '../core/compiler/cosmetic-compiler';
 import { normalizeDomainInput } from '../core/compiler/dnr-compiler';
-import type {
-  CosmeticIndex,
-  ExtensionSettings,
-  ProceduralCosmeticRule,
-} from '../core/types';
+import type { CosmeticIndex, ExtensionSettings } from '../core/types';
 
 export function findMatchingAllowlistEntry(
   allowlist: string[],
@@ -43,20 +38,4 @@ export function resolveCosmeticCssFromCache(
 
   const selectors = resolveCosmeticSelectorsFromIndex(cosmeticIndex, hostname);
   return formatCosmeticCss(selectors);
-}
-
-export function resolveProceduralRulesForHost(
-  cosmeticIndex: CosmeticIndex | null,
-  settings: ExtensionSettings,
-  hostname: string
-): ProceduralCosmeticRule[] {
-  if (!cosmeticIndex || !settings.protectionEnabled || !settings.cosmeticEnabled) {
-    return [];
-  }
-
-  if (findMatchingAllowlistEntry(settings.allowlist, hostname)) {
-    return [];
-  }
-
-  return resolveProceduralRulesFromIndex(cosmeticIndex, hostname);
 }

@@ -48,7 +48,6 @@ export interface CompiledExtensionState {
   disableStaticRulesetIds: string[];
   staticRuleCount: number;
   dynamicRules: DnrRule[];
-  allActiveRules: DnrRule[];
   cosmeticIndex: CosmeticIndex;
   unsupported: UnsupportedFilterReport[];
   duplicatesRemoved: number;
@@ -239,7 +238,6 @@ export function compileFromSettings(settings: ExtensionSettings): CompiledExtens
     disableStaticRulesetIds: collected.disableStaticRulesetIds,
     staticRuleCount: collected.staticRuleCount,
     dynamicRules: snapshot.dynamicRules,
-    allActiveRules: snapshot.dynamicRules,
     cosmeticIndex,
     unsupported: collected.unsupported,
     duplicatesRemoved: dynamicCompiled.duplicatesRemoved,

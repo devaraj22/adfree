@@ -41,7 +41,3 @@ export async function loadStaticCosmeticForSub(
     return null;
   }
 }
-
-export function clearStaticCosmeticCache(): void {
-  cosmeticCache.clear();
-}

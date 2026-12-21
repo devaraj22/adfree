@@ -165,11 +165,6 @@ export interface CosmeticIndex {
   }[];
 }
 
-export interface StaticCosmeticBundle {
-  bySubscription: Record<string, CosmeticIndex>;
-  staticRuleCounts: Record<string, number>;
-}
-
 export interface QuotaUsage {
   staticCount: number;
   staticLimit: number;
@@ -188,15 +183,6 @@ export interface CompiledSummary {
   quota: QuotaUsage;
   lastError: string | null;
   syncedAt: string;
-}
-
-export interface TestRequest {
-  id: string;
-  label: string;
-  url: string;
-  initiator: string;
-  resourceType: DnrResourceType;
-  expectedAction: 'block' | 'allow';
 }
 
 export interface EvaluationResult {

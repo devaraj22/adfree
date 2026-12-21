@@ -23,14 +23,6 @@ export class AtomicRuleManager {
     };
   }
 
-  getAllActiveRules(): DnrRule[] {
-    return [
-      ...this.state.staticRules,
-      ...this.state.dynamicRules,
-      ...this.state.sessionRules,
-    ];
-  }
-
   /**
    * Atomically replaces rules in a target bucket.
    * If validation or quota checks fail, existing protection remains untouched.
