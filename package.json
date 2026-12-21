@@ -1,6 +1,6 @@
 {
   "name": "adfree-adblock",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Local-first Manifest V3 network and cosmetic content blocker.",

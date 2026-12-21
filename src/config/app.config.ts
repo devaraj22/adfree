@@ -10,6 +10,7 @@ export interface AppDefaults {
   scriptletsEnabled: boolean;
   youtubeAdsEnabled: boolean;
   showBadgeCount: boolean;
+  autoUpdateRemoteLists: boolean;
   allowlist: string[];
   customRulesTemplate: string;
   syncIntervalMinutes: number;
@@ -78,7 +79,7 @@ export function getAppMetadata(): AppMetadata {
   return {
     name: 'AdFree',
     shortName: 'AdFree',
-    version: '1.0.0',
+    version: '1.0.1',
     description: 'Local-first network and cosmetic content blocker.',
   };
 }

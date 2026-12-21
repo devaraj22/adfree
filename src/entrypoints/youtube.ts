@@ -192,7 +192,12 @@ function installDataPruners(): void {
     reviver?: (this: unknown, key: string, value: unknown) => unknown
   ): unknown {
     const parsed = originalParse.call(this, text, reviver);
-    if (parsed && typeof parsed === 'object' && hasYouTubeMarker(parsed as Record<string, unknown>)) {
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      hasYouTubeMarker(parsed as Record<string, unknown>)
+    ) {
       pruneYouTubeAds(parsed);
     }
     return parsed;
@@ -314,13 +319,17 @@ function installPlaybackFallback(): void {
         };
       }
       video.muted = true;
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        const targetTime = Math.max(0, video.duration - 0.1);
-        if (video.currentTime < targetTime) {
-          video.currentTime = targetTime;
+      try {
+        if (Number.isFinite(video.duration) && video.duration > 0) {
+          const targetTime = Math.max(0, video.duration - 0.1);
+          if (video.currentTime < targetTime) {
+            video.currentTime = targetTime;
+          }
         }
+        video.playbackRate = 16;
+      } catch {
+        // Ignore media seek/rate errors on live streams or unready elements
       }
-      video.playbackRate = 16;
     }
 
     trySkipButtons();
@@ -346,33 +355,42 @@ function installPlaybackFallback(): void {
     evaluatePlayer();
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindPlayerObserver, { once: true });
-  } else {
-    bindPlayerObserver();
-  }
+  // Observe document mount only until #movie_player attaches, then disconnect to save CPU
+  let mountObs: MutationObserver | null = null;
 
-  window.addEventListener('yt-navigate-finish', bindPlayerObserver);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) bindPlayerObserver();
-  });
-
-  // Catch late SPA player mounts without constant polling
-  const mountObs = new MutationObserver(() => {
-    const player = document.getElementById('movie_player');
-    if (player && player !== observedPlayer) {
-      bindPlayerObserver();
+  const ensureMountObserver = (): void => {
+    if (observedPlayer && document.contains(observedPlayer)) {
+      mountObs?.disconnect();
+      mountObs = null;
+      return;
     }
-  });
-  const attachMountObs = (): void => {
-    if (!document.documentElement) return;
+    if (mountObs || !document.documentElement) return;
+    mountObs = new MutationObserver(() => {
+      const player = document.getElementById('movie_player');
+      if (player && player !== observedPlayer) {
+        bindPlayerObserver();
+        mountObs?.disconnect();
+        mountObs = null;
+      }
+    });
     mountObs.observe(document.documentElement, { childList: true, subtree: true });
   };
-  if (document.documentElement) {
-    attachMountObs();
+
+  const onNavigate = (): void => {
+    bindPlayerObserver();
+    ensureMountObserver();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', onNavigate, { once: true });
   } else {
-    document.addEventListener('DOMContentLoaded', attachMountObs, { once: true });
+    onNavigate();
   }
+
+  window.addEventListener('yt-navigate-finish', onNavigate);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) onNavigate();
+  });
 }
 
 export default defineUnlistedScript(() => {

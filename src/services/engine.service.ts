@@ -18,6 +18,7 @@ import { CHROME_MV3_QUOTAS } from '../core/constants';
 import { parseFilterList } from '../core/parser/abp-parser';
 import { AtomicRuleManager } from '../core/rules/rule-manager';
 import { buildYouTubeDnrRules } from '../core/youtube-rules';
+import { validateRemoteSubscriptionUrl } from '../core/url-security';
 import type {
   CompiledSummary,
   CosmeticFilterIR,
@@ -409,17 +410,51 @@ export async function syncEngineAndPersist(
   return compiled;
 }
 
-export async function fetchRemoteFilterList(sourceUrl: string): Promise<string> {
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(sourceUrl.trim());
-  } catch {
-    throw new Error('Invalid subscription URL.');
+async function readResponseTextWithLimit(
+  response: Response,
+  maxBytes: number
+): Promise<string> {
+  const contentLengthHeader = response.headers?.get('content-length');
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new Error('Filter list exceeds maximum supported size.');
+    }
   }
 
-  if (parsedUrl.protocol !== 'https:') {
-    throw new Error('Only HTTPS subscription URLs are permitted.');
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const text = await response.text();
+    if (text.length > maxBytes) {
+      throw new Error('Filter list exceeds maximum supported size.');
+    }
+    return text;
   }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let receivedBytes = 0;
+  let result = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      receivedBytes += value.byteLength;
+      if (receivedBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error('Filter list exceeds maximum supported size.');
+      }
+      result += decoder.decode(value, { stream: true });
+    }
+    result += decoder.decode();
+    return result;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export async function fetchRemoteFilterList(sourceUrl: string): Promise<string> {
+  const parsedUrl = validateRemoteSubscriptionUrl(sourceUrl);
 
   const controller = new AbortController();
   const timer = setTimeout(
@@ -431,24 +466,25 @@ export async function fetchRemoteFilterList(sourceUrl: string): Promise<string> 
     const response = await fetch(parsedUrl.toString(), {
       method: 'GET',
       signal: controller.signal,
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      redirect: 'follow',
       headers: { Accept: 'text/plain' },
     });
 
     if (response.url) {
-      const finalUrl = new URL(response.url);
-      if (finalUrl.protocol !== 'https:') {
-        throw new Error('Subscription URL redirected to a non-HTTPS destination.');
-      }
+      validateRemoteSubscriptionUrl(response.url);
     }
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} while fetching filter list.`);
     }
 
-    const text = await response.text();
-    if (text.length > APP_DEFAULTS.remoteMaxBytes) {
-      throw new Error('Filter list exceeds maximum supported size.');
-    }
+    const text = await readResponseTextWithLimit(
+      response,
+      APP_DEFAULTS.remoteMaxBytes
+    );
 
     const testParse = parseFilterList(text, 'remote-check');
     if (

@@ -4,9 +4,9 @@ import { IconArrowLeft, IconBrandMark } from '../../components/Icons';
 import { getAppMetadata, SUBSCRIPTION_CATALOG } from '../../config/app.config';
 import { STATIC_COSMETIC_COUNTS } from '../../config/static-cosmetic';
 import { CHROME_MV3_QUOTAS } from '../../core/constants';
-import { normalizeDomainInput } from '../../core/compiler/dnr-compiler';
-import type { ExtensionSettings, QuotaUsage } from '../../core/types';
+import type { QuotaUsage } from '../../core/types';
 import { useExtensionState } from '../../hooks/useExtensionState';
+import { sanitizeSettingsImport } from '../../services/storage.service';
 import { AllowlistSection } from './sections/AllowlistSection';
 import { CustomRulesSection } from './sections/CustomRulesSection';
 import { DiagnosticsSection } from './sections/DiagnosticsSection';
@@ -131,45 +131,16 @@ export default function App() {
     [mutateSettings]
   );
 
+  const handleToggleAutoUpdateRemoteLists = useCallback(
+    (checked: boolean) => {
+      void mutateSettings((prev) => ({ ...prev, autoUpdateRemoteLists: checked }));
+    },
+    [mutateSettings]
+  );
+
   const handleImportSettings = useCallback(
-    async (imported: Partial<ExtensionSettings>) => {
-      await mutateSettings((prev) => ({
-        ...prev,
-        protectionEnabled:
-          typeof imported.protectionEnabled === 'boolean'
-            ? imported.protectionEnabled
-            : prev.protectionEnabled,
-        cosmeticEnabled:
-          typeof imported.cosmeticEnabled === 'boolean'
-            ? imported.cosmeticEnabled
-            : prev.cosmeticEnabled,
-        scriptletsEnabled:
-          typeof imported.scriptletsEnabled === 'boolean'
-            ? imported.scriptletsEnabled
-            : prev.scriptletsEnabled,
-        youtubeAdsEnabled:
-          typeof imported.youtubeAdsEnabled === 'boolean'
-            ? imported.youtubeAdsEnabled
-            : prev.youtubeAdsEnabled,
-        showBadgeCount:
-          typeof imported.showBadgeCount === 'boolean'
-            ? imported.showBadgeCount
-            : prev.showBadgeCount,
-        allowlist: Array.isArray(imported.allowlist)
-          ? Array.from(
-              new Set(imported.allowlist.map(normalizeDomainInput).filter(Boolean))
-            ).sort()
-          : prev.allowlist,
-        customRulesRaw:
-          typeof imported.customRulesRaw === 'string'
-            ? imported.customRulesRaw
-            : prev.customRulesRaw,
-        enabledSubscriptions:
-          imported.enabledSubscriptions &&
-          typeof imported.enabledSubscriptions === 'object'
-            ? { ...prev.enabledSubscriptions, ...imported.enabledSubscriptions }
-            : prev.enabledSubscriptions,
-      }));
+    async (imported: unknown) => {
+      await mutateSettings((prev) => sanitizeSettingsImport(imported, prev));
     },
     [mutateSettings]
   );
@@ -347,7 +318,7 @@ export default function App() {
 
         <div className="hidden md:block pt-4 border-t border-[var(--border-subtle)] px-2 text-[11px] text-[var(--text-muted)] space-y-1">
           <div>Version {appMeta.version}</div>
-          <div>Local-only processing</div>
+          <div>Local-first filtering · No telemetry</div>
         </div>
       </aside>
 
@@ -399,6 +370,7 @@ export default function App() {
           {section === 'lists' && (
             <FilterListsSection
               settings={settings}
+              onToggleAutoUpdateRemoteLists={handleToggleAutoUpdateRemoteLists}
               onToggleSubscription={handleToggleSubscription}
               onSaveRemoteOverride={handleSaveRemoteOverride}
               onResetRemoteOverride={handleResetRemoteOverride}

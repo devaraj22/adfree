@@ -1,12 +1,158 @@
 import { browser, type Browser } from 'wxt/browser';
 import { APP_DEFAULTS, SUBSCRIPTION_CATALOG } from '../config/app.config';
-import type { CompiledSummary, ExtensionSettings } from '../core/types';
+import { normalizeDomainInput } from '../core/compiler/dnr-compiler';
+import type {
+  CompiledSummary,
+  CustomSubscriptionEntry,
+  ExtensionSettings,
+} from '../core/types';
+import { isAllowedRemoteSubscriptionUrl } from '../core/url-security';
 
 export const STORAGE_KEYS = {
   SETTINGS: 'cleargate_settings_v1',
   COMPILED_SUMMARY: 'cleargate_compiled_summary_v1',
   COSMETIC_UPDATED_AT: 'adfree_cosmetic_updated_v1',
 } as const;
+
+const MAX_CUSTOM_RULES_CHARS = 1024 * 1024;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const KNOWN_SUBSCRIPTION_IDS = new Set(SUBSCRIPTION_CATALOG.map((s) => s.id));
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sanitizeEnabledSubscriptions(
+  raw: unknown,
+  fallback: Record<string, boolean>
+): Record<string, boolean> {
+  const result: Record<string, boolean> = { ...fallback };
+  if (!isPlainObject(raw)) return result;
+
+  for (const [key, val] of Object.entries(raw)) {
+    if (FORBIDDEN_KEYS.has(key) || !KNOWN_SUBSCRIPTION_IDS.has(key)) continue;
+    if (typeof val === 'boolean') {
+      result[key] = val;
+    }
+  }
+  return result;
+}
+
+function sanitizeRemoteOverrides(
+  raw: unknown
+): Record<string, { rawContent: string; lastUpdated: string }> {
+  const result: Record<string, { rawContent: string; lastUpdated: string }> = {};
+  if (!isPlainObject(raw)) return result;
+
+  for (const [key, val] of Object.entries(raw)) {
+    if (FORBIDDEN_KEYS.has(key) || !KNOWN_SUBSCRIPTION_IDS.has(key)) continue;
+    if (!isPlainObject(val)) continue;
+    if (
+      typeof val.rawContent === 'string' &&
+      val.rawContent.length <= APP_DEFAULTS.remoteMaxBytes &&
+      typeof val.lastUpdated === 'string'
+    ) {
+      result[key] = {
+        rawContent: val.rawContent,
+        lastUpdated: val.lastUpdated,
+      };
+    }
+  }
+  return result;
+}
+
+function sanitizeCustomSubscriptions(raw: unknown): CustomSubscriptionEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const result: CustomSubscriptionEntry[] = [];
+
+  for (const item of raw) {
+    if (!isPlainObject(item)) continue;
+    if (
+      typeof item.id !== 'string' ||
+      typeof item.name !== 'string' ||
+      typeof item.sourceUrl !== 'string' ||
+      typeof item.enabled !== 'boolean' ||
+      typeof item.lastUpdated !== 'string' ||
+      typeof item.rawContent !== 'string'
+    ) {
+      continue;
+    }
+    if (!isAllowedRemoteSubscriptionUrl(item.sourceUrl)) continue;
+    if (item.rawContent.length > APP_DEFAULTS.remoteMaxBytes) continue;
+    result.push({
+      id: item.id,
+      name: item.name,
+      sourceUrl: item.sourceUrl,
+      enabled: item.enabled,
+      lastUpdated: item.lastUpdated,
+      rawContent: item.rawContent,
+    });
+  }
+  return result;
+}
+
+/** Validates and normalizes an untrusted JSON settings import payload. */
+export function sanitizeSettingsImport(
+  raw: unknown,
+  current: ExtensionSettings
+): ExtensionSettings {
+  if (!isPlainObject(raw)) {
+    throw new Error('Settings backup must be a JSON object.');
+  }
+
+  let nextCustomRules = current.customRulesRaw;
+  if (typeof raw.customRulesRaw === 'string') {
+    if (raw.customRulesRaw.length > MAX_CUSTOM_RULES_CHARS) {
+      throw new Error('Custom rules exceed the 1 MB import limit.');
+    }
+    nextCustomRules = raw.customRulesRaw;
+  }
+
+  const nextAllowlist = Array.isArray(raw.allowlist)
+    ? Array.from(
+        new Set(
+          raw.allowlist
+            .filter((entry): entry is string => typeof entry === 'string')
+            .map(normalizeDomainInput)
+            .filter(Boolean)
+        )
+      ).sort()
+    : current.allowlist;
+
+  return {
+    ...current,
+    protectionEnabled:
+      typeof raw.protectionEnabled === 'boolean'
+        ? raw.protectionEnabled
+        : current.protectionEnabled,
+    cosmeticEnabled:
+      typeof raw.cosmeticEnabled === 'boolean'
+        ? raw.cosmeticEnabled
+        : current.cosmeticEnabled,
+    scriptletsEnabled:
+      typeof raw.scriptletsEnabled === 'boolean'
+        ? raw.scriptletsEnabled
+        : current.scriptletsEnabled,
+    youtubeAdsEnabled:
+      typeof raw.youtubeAdsEnabled === 'boolean'
+        ? raw.youtubeAdsEnabled
+        : current.youtubeAdsEnabled,
+    showBadgeCount:
+      typeof raw.showBadgeCount === 'boolean'
+        ? raw.showBadgeCount
+        : current.showBadgeCount,
+    autoUpdateRemoteLists:
+      typeof raw.autoUpdateRemoteLists === 'boolean'
+        ? raw.autoUpdateRemoteLists
+        : current.autoUpdateRemoteLists,
+    allowlist: nextAllowlist,
+    customRulesRaw: nextCustomRules,
+    enabledSubscriptions: sanitizeEnabledSubscriptions(
+      raw.enabledSubscriptions,
+      current.enabledSubscriptions
+    ),
+  };
+}
 
 async function readStorageValue<T>(key: string): Promise<T | null> {
   if (browser?.storage?.local) {
@@ -59,6 +205,7 @@ export function createDefaultSettings(): ExtensionSettings {
     scriptletsEnabled: APP_DEFAULTS.scriptletsEnabled,
     youtubeAdsEnabled: APP_DEFAULTS.youtubeAdsEnabled,
     showBadgeCount: APP_DEFAULTS.showBadgeCount,
+    autoUpdateRemoteLists: APP_DEFAULTS.autoUpdateRemoteLists,
     allowlist: [...APP_DEFAULTS.allowlist],
     customRulesRaw: APP_DEFAULTS.customRulesTemplate,
     enabledSubscriptions,
@@ -96,19 +243,31 @@ export async function loadSettings(): Promise<ExtensionSettings> {
       typeof raw.showBadgeCount === 'boolean'
         ? raw.showBadgeCount
         : defaults.showBadgeCount,
-    allowlist: Array.isArray(raw.allowlist) ? raw.allowlist : defaults.allowlist,
+    autoUpdateRemoteLists:
+      typeof raw.autoUpdateRemoteLists === 'boolean'
+        ? raw.autoUpdateRemoteLists
+        : defaults.autoUpdateRemoteLists,
+    allowlist: Array.isArray(raw.allowlist)
+      ? Array.from(
+          new Set(
+            raw.allowlist
+              .filter((entry): entry is string => typeof entry === 'string')
+              .map(normalizeDomainInput)
+              .filter(Boolean)
+          )
+        ).sort()
+      : defaults.allowlist,
     customRulesRaw:
-      typeof raw.customRulesRaw === 'string'
+      typeof raw.customRulesRaw === 'string' &&
+      raw.customRulesRaw.length <= MAX_CUSTOM_RULES_CHARS
         ? raw.customRulesRaw
         : defaults.customRulesRaw,
-    enabledSubscriptions: {
-      ...defaults.enabledSubscriptions,
-      ...(raw.enabledSubscriptions ?? {}),
-    },
-    remoteOverrides: raw.remoteOverrides ?? {},
-    customSubscriptions: Array.isArray(raw.customSubscriptions)
-      ? raw.customSubscriptions
-      : [],
+    enabledSubscriptions: sanitizeEnabledSubscriptions(
+      raw.enabledSubscriptions,
+      defaults.enabledSubscriptions
+    ),
+    remoteOverrides: sanitizeRemoteOverrides(raw.remoteOverrides),
+    customSubscriptions: sanitizeCustomSubscriptions(raw.customSubscriptions),
     lastSyncedAt: typeof raw.lastSyncedAt === 'string' ? raw.lastSyncedAt : null,
   };
 }

@@ -5,18 +5,25 @@ const GUARD_KEY = Symbol.for('adfree_scriptlets_installed');
 
 function installPopupGuard(): void {
   const originalOpen = window.open;
+  if (typeof originalOpen !== 'function') return;
+
   window.open = function guardedOpen(
-    url?: string | URL,
-    target?: string,
-    features?: string
+    this: Window,
+    ...args: [url?: string | URL, target?: string, features?: string]
   ): Window | null {
-    if (url) {
-      const urlStr = typeof url === 'string' ? url : url.toString();
-      if (POPUNDER_URL_RE.test(urlStr)) {
+    const url = args[0];
+    if (url !== undefined && url !== null && url !== '') {
+      let urlStr = '';
+      try {
+        urlStr = typeof url === 'string' ? url : String(url);
+      } catch {
+        urlStr = '';
+      }
+      if (urlStr && POPUNDER_URL_RE.test(urlStr)) {
         return null;
       }
     }
-    return originalOpen.call(this, url, target, features);
+    return Reflect.apply(originalOpen, this, args);
   };
 }
 

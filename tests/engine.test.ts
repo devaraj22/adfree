@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildCosmeticIndex,
   compileCosmeticCss,
@@ -19,11 +19,19 @@ import { isValidDnrDomain, parseFilterList } from '../src/core/parser/abp-parser
 import { AtomicRuleManager } from '../src/core/rules/rule-manager';
 import type { DnrRule } from '../src/core/types';
 import {
+  isAllowedRemoteSubscriptionUrl,
+  validateRemoteSubscriptionUrl,
+} from '../src/core/url-security';
+import {
   compileFromSettings,
+  fetchRemoteFilterList,
   findMatchingAllowlistEntry,
   resolveCosmeticCssFromCache,
 } from '../src/services/engine.service';
-import { createDefaultSettings } from '../src/services/storage.service';
+import {
+  createDefaultSettings,
+  sanitizeSettingsImport,
+} from '../src/services/storage.service';
 import { TEST_AD_LIST, TEST_PRIVACY_LIST } from './fixtures/sample-lists';
 
 describe('AdFree Core Engine & Bug Fix Verification', () => {
@@ -459,5 +467,95 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
     const manySelectors = Array.from({ length: 120 }, (_, i) => `.ad-slot-${i}`);
     const css = formatCosmeticCss(manySelectors);
     expect(css.match(/display: none !important;/g)).toHaveLength(3);
+  });
+
+  it('validates remote subscription URLs against non-HTTPS, credentials, and private/loopback hosts', () => {
+    expect(isAllowedRemoteSubscriptionUrl('https://easylist.to/easylist/easylist.txt')).toBe(true);
+    expect(isAllowedRemoteSubscriptionUrl('https://pgl.yoyo.org/adservers/serverlist.php')).toBe(true);
+
+    expect(isAllowedRemoteSubscriptionUrl('http://easylist.to/easylist/easylist.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://user:pass@easylist.to/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://localhost/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://sub.localhost/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://printer.local/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://service.internal/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://127.0.0.1/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://169.254.169.254/latest/meta-data')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://10.0.0.5/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://172.16.1.10/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://192.168.1.1/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://[::1]/list.txt')).toBe(false);
+    expect(isAllowedRemoteSubscriptionUrl('https://[::ffff:127.0.0.1]/list.txt')).toBe(false);
+    expect(() => validateRemoteSubscriptionUrl('http://example.org/a.txt')).toThrow(/HTTPS/i);
+  });
+
+  it('sanitizes untrusted JSON settings imports and enforces limits', () => {
+    const base = createDefaultSettings();
+    expect(base.autoUpdateRemoteLists).toBe(true);
+
+    expect(() => sanitizeSettingsImport(['bad'], base)).toThrow(/JSON object/i);
+    expect(() => sanitizeSettingsImport(null, base)).toThrow(/JSON object/i);
+    expect(() =>
+      sanitizeSettingsImport({ customRulesRaw: 'a'.repeat(1024 * 1024 + 1) }, base)
+    ).toThrow(/1 MB/i);
+
+    const payload = JSON.parse(
+      '{"protectionEnabled":false,"autoUpdateRemoteLists":false,"allowlist":["https://www.Example.COM/page","*.bad.com",123],"enabledSubscriptions":{"ads-core":false,"unknown-id":true,"__proto__":{"polluted":true},"privacy-core":"yes"}}'
+    ) as unknown;
+
+    const sanitized = sanitizeSettingsImport(payload, base);
+    expect(sanitized.protectionEnabled).toBe(false);
+    expect(sanitized.autoUpdateRemoteLists).toBe(false);
+    expect(sanitized.allowlist).toEqual(['example.com']);
+    expect(sanitized.enabledSubscriptions['ads-core']).toBe(false);
+    expect(sanitized.enabledSubscriptions['privacy-core']).toBe(true);
+    expect('unknown-id' in sanitized.enabledSubscriptions).toBe(false);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('fetches remote filter lists without credentials/referrer and blocks oversized streams', async () => {
+    const validBody = '||ads.example.org^\n';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(validBody, {
+        status: 200,
+        headers: { 'content-type': 'text/plain' },
+      })
+    );
+
+    try {
+      const content = await fetchRemoteFilterList('https://easylist.to/test.txt');
+      expect(content).toBe(validBody);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://easylist.to/test.txt',
+        expect.objectContaining({
+          credentials: 'omit',
+          cache: 'no-store',
+          referrerPolicy: 'no-referrer',
+        })
+      );
+
+      fetchSpy.mockResolvedValueOnce(
+        new Response('small', {
+          status: 200,
+          headers: { 'content-length': String(999 * 1024 * 1024) },
+        })
+      );
+      await expect(fetchRemoteFilterList('https://easylist.to/huge.txt')).rejects.toThrow(
+        /maximum supported size/i
+      );
+
+      const oversizedStream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(7 * 1024 * 1024));
+          controller.close();
+        },
+      });
+      fetchSpy.mockResolvedValueOnce(new Response(oversizedStream, { status: 200 }));
+      await expect(fetchRemoteFilterList('https://easylist.to/stream-huge.txt')).rejects.toThrow(
+        /maximum supported size/i
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

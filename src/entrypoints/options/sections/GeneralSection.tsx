@@ -12,7 +12,7 @@ interface GeneralSectionProps {
   onToggleScriptlets: (checked: boolean) => void;
   onToggleYouTubeAds: (checked: boolean) => void;
   onToggleBadgeCount: (checked: boolean) => void;
-  onImportSettings: (imported: Partial<ExtensionSettings>) => Promise<void>;
+  onImportSettings: (imported: unknown) => Promise<void>;
 }
 
 export function GeneralSection({
@@ -37,6 +37,7 @@ export function GeneralSection({
       scriptletsEnabled: settings.scriptletsEnabled,
       youtubeAdsEnabled: settings.youtubeAdsEnabled,
       showBadgeCount: settings.showBadgeCount,
+      autoUpdateRemoteLists: settings.autoUpdateRemoteLists,
       allowlist: settings.allowlist,
       customRulesRaw: settings.customRulesRaw,
       enabledSubscriptions: settings.enabledSubscriptions,
@@ -57,11 +58,15 @@ export function GeneralSection({
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as Partial<ExtensionSettings>;
+      const parsed: unknown = JSON.parse(text);
       await onImportSettings(parsed);
       setTransferMessage('Settings imported and applied.');
-    } catch {
-      setTransferMessage('Could not import file. Ensure it is valid JSON.');
+    } catch (err) {
+      setTransferMessage(
+        err instanceof Error && err.message && !err.message.includes('JSON')
+          ? err.message
+          : 'Could not import file. Ensure it is valid JSON.'
+      );
     } finally {
       e.target.value = '';
       setTimeout(() => setTransferMessage(null), 3000);

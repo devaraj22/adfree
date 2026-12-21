@@ -6,6 +6,7 @@ import { fetchRemoteFilterList } from '../../../services/engine.service';
 
 interface FilterListsSectionProps {
   settings: ExtensionSettings;
+  onToggleAutoUpdateRemoteLists: (enabled: boolean) => void;
   onToggleSubscription: (subId: string, enabled: boolean) => void;
   onSaveRemoteOverride: (subId: string, rawContent: string) => Promise<void>;
   onResetRemoteOverride: (subId: string) => Promise<void>;
@@ -17,6 +18,7 @@ interface FilterListsSectionProps {
 
 export function FilterListsSection({
   settings,
+  onToggleAutoUpdateRemoteLists,
   onToggleSubscription,
   onSaveRemoteOverride,
   onResetRemoteOverride,
@@ -128,6 +130,22 @@ export function FilterListsSection({
           {statusMsg.text}
         </div>
       )}
+
+      <div className="cg-surface rounded-lg p-4 flex items-center justify-between gap-4">
+        <div>
+          <div className="text-[14px] font-medium text-[var(--text-primary)]">
+            Auto-refresh remote filter lists
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+            Bundled lists make zero network requests. When you update a built-in list or add a custom HTTPS subscription, AdFree refreshes it every 12 hours unless turned off.
+          </p>
+        </div>
+        <Switch
+          checked={settings.autoUpdateRemoteLists}
+          onChange={onToggleAutoUpdateRemoteLists}
+          label="Toggle automatic remote filter list refresh"
+        />
+      </div>
 
       <div className="cg-surface rounded-lg divide-y divide-[var(--border-subtle)]">
         {SUBSCRIPTION_CATALOG.map((sub) => {

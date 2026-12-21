@@ -114,6 +114,8 @@ export default defineConfig({
     short_name: 'AdFree',
     description: pkg.description,
     version: pkg.version,
+    minimum_chrome_version: '105',
+    homepage_url: 'https://github.com/devaraj22/adfree',
     permissions: ['declarativeNetRequest', 'storage', 'alarms', 'activeTab', 'scripting'],
     host_permissions: ['http://*/*', 'https://*/*'],
     icons: {
@@ -136,7 +138,7 @@ export default defineConfig({
     web_accessible_resources: [
       {
         resources: ['redirects/*'],
-        matches: ['<all_urls>'],
+        matches: ['http://*/*', 'https://*/*'],
         use_dynamic_url: true,
       },
     ],

@@ -138,6 +138,7 @@ export interface ExtensionSettings {
   scriptletsEnabled: boolean;
   youtubeAdsEnabled: boolean;
   showBadgeCount: boolean;
+  autoUpdateRemoteLists: boolean;
   allowlist: string[];
   customRulesRaw: string;
   enabledSubscriptions: Record<string, boolean>;

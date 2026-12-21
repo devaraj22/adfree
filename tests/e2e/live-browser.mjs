@@ -718,7 +718,7 @@ async function main() {
               `({
                 customAd: getComputedStyle(document.getElementById('custom-ad')).display,
                 innerPromo: getComputedStyle(document.getElementById('inner-promo')).display,
-                innerHiddenAttr: document.getElementById('inner-promo').getAttribute('data-cg-hidden'),
+                innerHiddenAttr: document.getElementById('inner-promo').getAttribute('data-adfree-hidden'),
                 outerFeed: getComputedStyle(document.getElementById('outer-feed')).display,
                 realContent: getComputedStyle(document.getElementById('real-content')).display,
               })`

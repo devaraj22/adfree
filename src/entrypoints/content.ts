@@ -6,10 +6,11 @@ import {
 } from '../services/storage.service';
 
 const STYLE_ELEMENT_ID = 'adfree-cosmetic-rules';
-const HIDDEN_ATTR = 'data-cg-hidden';
+const HIDDEN_ATTR = 'data-adfree-hidden';
 const PROTECTED_TAGS = new Set(['HTML', 'BODY', 'MAIN', 'HEADER', 'NAV', 'FOOTER']);
 const GENERIC_SELECTOR_RE = /^(?:\*|div|section|article|span)$/i;
 const MAX_GENERIC_TEXT_LENGTH = 2000;
+const MAX_PROCEDURAL_SCAN_MATCHES = 300;
 
 interface CosmeticPayload {
   cssText: string;
@@ -94,16 +95,17 @@ function runProceduralScan(): void {
 
     const needle = rule.containsText.toLowerCase();
     const isGeneric = GENERIC_SELECTOR_RE.test(rule.baseSelector.trim());
+    const scanLimit = Math.min(matches.length, MAX_PROCEDURAL_SCAN_MATCHES);
 
-    for (let i = 0; i < matches.length; i++) {
+    for (let i = 0; i < scanLimit; i++) {
       const el = matches[i];
       if (!(el instanceof HTMLElement)) continue;
       if (el.getAttribute(HIDDEN_ATTR) === '1') continue;
       if (isProtectedContainer(el)) continue;
 
-      const text = (el.textContent ?? '').toLowerCase();
-      if (!text.includes(needle)) continue;
-      if (isGeneric && text.length > MAX_GENERIC_TEXT_LENGTH) continue;
+      const rawText = el.textContent ?? '';
+      if (isGeneric && rawText.length > MAX_GENERIC_TEXT_LENGTH) continue;
+      if (!rawText.toLowerCase().includes(needle)) continue;
 
       // Only hide the innermost matching element so outer page/feed wrappers stay visible
       let hasMatchingDescendant = false;

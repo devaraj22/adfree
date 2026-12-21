@@ -7,6 +7,7 @@ import {
 } from '../core/compiler/cosmetic-compiler';
 import type { CosmeticIndex, ExtensionSettings, ProceduralCosmeticRule } from '../core/types';
 import { findMatchingAllowlistEntry } from '../services/cosmetic-runtime.service';
+import { normalizeDomainInput } from '../core/compiler/dnr-compiler';
 import {
   buildFullCosmeticIndexAsync,
   computeCosmeticSignature,
@@ -135,6 +136,8 @@ async function syncFromCurrentSettings(options?: {
 
 async function refreshRemoteSubscriptions(): Promise<void> {
   const settings = await loadSettings();
+  if (!settings.autoUpdateRemoteLists) return;
+
   let changed = false;
   const nextOverrides = { ...settings.remoteOverrides };
   const nextCustomSubs = [...settings.customSubscriptions];
@@ -179,8 +182,29 @@ async function refreshRemoteSubscriptions(): Promise<void> {
   }
 }
 
+function resolveSenderHostname(
+  sender: { url?: string; origin?: string; tab?: { url?: string } },
+  fallbackHostname: unknown
+): string {
+  const candidateUrl = sender.url ?? sender.origin ?? sender.tab?.url;
+  if (typeof candidateUrl === 'string' && candidateUrl.length > 0) {
+    try {
+      const parsed = new URL(candidateUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return normalizeDomainInput(parsed.hostname);
+      }
+      return '';
+    } catch {
+      return '';
+    }
+  }
+  return typeof fallbackHostname === 'string'
+    ? normalizeDomainInput(fallbackHostname)
+    : '';
+}
+
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (
       !message ||
       typeof message !== 'object' ||
@@ -189,10 +213,14 @@ export default defineBackground(() => {
       return false;
     }
 
-    const hostname =
-      typeof (message as { hostname?: unknown }).hostname === 'string'
-        ? (message as { hostname: string }).hostname
-        : '';
+    if (browser?.runtime?.id && sender.id !== browser.runtime.id) {
+      return false;
+    }
+
+    const hostname = resolveSenderHostname(
+      sender,
+      (message as { hostname?: unknown }).hostname
+    );
 
     void resolveCosmeticForHost(hostname)
       .then((res) => sendResponse(res))

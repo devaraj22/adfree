@@ -40,7 +40,9 @@ export function applyExtensionRulesAtomically(
 
     const dnr = browser.declarativeNetRequest;
     const maxDynamic =
-      dnr.MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES ?? CHROME_MV3_QUOTAS.DYNAMIC_MAX;
+      dnr.MAX_NUMBER_OF_DYNAMIC_RULES ??
+      dnr.MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES ??
+      CHROME_MV3_QUOTAS.DYNAMIC_MAX;
 
     if (params.dynamicRules.length > maxDynamic) {
       throw new Error(
@@ -48,26 +50,45 @@ export function applyExtensionRulesAtomically(
       );
     }
 
-    const existingDynamic = await dnr.getDynamicRules();
+    const [existingDynamic, prevEnabledRulesets] = await Promise.all([
+      dnr.getDynamicRules(),
+      dnr.getEnabledRulesets(),
+    ]);
     const removeRuleIds = existingDynamic.map((rule) => rule.id);
     const cleanAddRules = stripRuleMeta(
       params.dynamicRules
     ) as Browser.declarativeNetRequest.Rule[];
 
-    if (
+    const staticChanged =
       params.enableStaticRulesetIds.length > 0 ||
-      params.disableStaticRulesetIds.length > 0
-    ) {
+      params.disableStaticRulesetIds.length > 0;
+
+    if (staticChanged) {
       await dnr.updateEnabledRulesets({
         enableRulesetIds: params.enableStaticRulesetIds,
         disableRulesetIds: params.disableStaticRulesetIds,
       });
     }
 
-    await dnr.updateDynamicRules({
-      removeRuleIds,
-      addRules: cleanAddRules,
-    });
+    try {
+      await dnr.updateDynamicRules({
+        removeRuleIds,
+        addRules: cleanAddRules,
+      });
+    } catch (err) {
+      if (staticChanged) {
+        const prevSet = new Set(prevEnabledRulesets);
+        const revertDisable = params.enableStaticRulesetIds.filter((id) => !prevSet.has(id));
+        const revertEnable = params.disableStaticRulesetIds.filter((id) => prevSet.has(id));
+        await dnr
+          .updateEnabledRulesets({
+            enableRulesetIds: revertEnable,
+            disableRulesetIds: revertDisable,
+          })
+          .catch(() => {});
+      }
+      throw err;
+    }
 
     const enabledRulesetIds = await dnr.getEnabledRulesets();
 
