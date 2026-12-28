@@ -167,6 +167,8 @@ function startFixtureServer() {
 function launchChromium(executablePath, userDataDir) {
   const args = [
     ...(HEADED ? [] : ['--headless=new']),
+    // Ubuntu 24.04 GitHub Actions runners restrict unprivileged user namespaces via AppArmor
+    ...(process.platform === 'linux' && process.env.CI === 'true' ? ['--no-sandbox'] : []),
     `--disable-extensions-except=${EXTENSION_DIR}`,
     `--load-extension=${EXTENSION_DIR}`,
     '--remote-debugging-port=0',
