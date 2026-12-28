@@ -458,45 +458,54 @@ async function main() {
 
     await cdp.send('Target.setDiscoverTargets', { discover: true });
 
-    const swTarget = await waitForCondition(() => {
+    // Match AdFree explicitly — newer Chromium builds ship built-in component
+    // extensions (e.g. "Gemini in Chrome") that also expose /background.js.
+    const checkedSwTargets = new Set();
+    const adfreeSw = await waitForCondition(async () => {
       for (const info of targets.values()) {
         if (
-          info.type === 'service_worker' &&
-          info.url.startsWith('chrome-extension://') &&
-          info.url.endsWith('/background.js')
+          info.type !== 'service_worker' ||
+          !info.url.startsWith('chrome-extension://') ||
+          !info.url.endsWith('/background.js') ||
+          checkedSwTargets.has(info.targetId)
         ) {
-          return info;
+          continue;
+        }
+        let sessionId;
+        try {
+          ({ sessionId } = await cdp.send('Target.attachToTarget', {
+            targetId: info.targetId,
+            flatten: true,
+          }));
+          await cdp.send('Runtime.enable', {}, sessionId);
+          const manifestName = await cdp.evalIn(
+            sessionId,
+            `chrome?.runtime?.getManifest?.()?.short_name ?? chrome?.runtime?.getManifest?.()?.name ?? null`
+          );
+          if (manifestName === 'AdFree' || manifestName === 'AdFree — Ad & Tracker Blocker') {
+            return { target: info, sessionId };
+          }
+          if (manifestName) checkedSwTargets.add(info.targetId);
+          await cdp.send('Target.detachFromTarget', { sessionId }).catch(() => {});
+        } catch {
+          if (sessionId) {
+            await cdp.send('Target.detachFromTarget', { sessionId }).catch(() => {});
+          }
         }
       }
       return null;
     }, 'AdFree service worker target');
 
+    const swTarget = adfreeSw.target;
+    const swSession = adfreeSw.sessionId;
     const extensionId = new URL(swTarget.url).hostname;
-    const { sessionId: swSession } = await cdp.send('Target.attachToTarget', {
-      targetId: swTarget.targetId,
-      flatten: true,
-    });
     extensionSessions.add(swSession);
-    await cdp.send('Runtime.enable', {}, swSession);
 
     const readExtensionState = () =>
       cdp.evalIn(
         swSession,
         `(async () => {
-          const manifest = chrome?.runtime?.getManifest?.();
-          if (!chrome?.declarativeNetRequest) {
-            throw new Error(
-              'chrome.declarativeNetRequest unavailable in SW (' +
-                self.location.href +
-                ', id=' +
-                chrome?.runtime?.id +
-                ', manifest=' +
-                JSON.stringify(manifest?.name) +
-                ', keys=' +
-                Object.keys(chrome ?? {}).join(',') +
-                ')'
-            );
-          }
+          const manifest = chrome.runtime.getManifest();
           const enabledRulesets = await chrome.declarativeNetRequest.getEnabledRulesets();
           const dynamicRules = await chrome.declarativeNetRequest.getDynamicRules();
           const registeredScripts = await chrome.scripting.getRegisteredContentScripts();
