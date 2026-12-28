@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AdFree — Ad &amp; Tracker Blocker</title>
+    <meta
+      name="description"
+      content="Local-first Manifest V3 ad and tracker blocker for Chrome. Zero browsing history collection, zero telemetry, and open-source filter compilation."
+    />
+    <link rel="icon" href="./icon-128.png" type="image/png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="./">
+          <img src="./icon-128.png" alt="AdFree icon" width="36" height="36" />
+          <span>AdFree</span>
+        </a>
+        <nav aria-label="Primary">
+          <a href="./" aria-current="page">Home</a>
+          <a href="./privacy.html">Privacy Policy</a>
+          <a href="./terms.html">Terms</a>
+          <a href="https://github.com/devaraj22/adfree">GitHub</a>
+        </nav>
+      </header>
+
+      <main class="card">
+        <h1>AdFree — Ad &amp; Tracker Blocker</h1>
+        <p class="lead">
+          A local-first Manifest V3 browser extension that blocks unwanted ads,
+          trackers, and promotional page clutter directly inside your browser —
+          with zero telemetry and no browsing history collection.
+        </p>
+
+        <div class="actions">
+          <a
+            class="btn primary"
+            href="https://chromewebstore.google.com/detail/kknmemimcoiopnpcnddikgldnggplhbc"
+          >
+            View on Chrome Web Store
+          </a>
+          <a class="btn" href="https://github.com/devaraj22/adfree">
+            Source Code on GitHub
+          </a>
+          <a class="btn" href="https://github.com/devaraj22/adfree/issues">
+            Support &amp; Issues
+          </a>
+        </div>
+
+        <h2>What AdFree Does</h2>
+        <div class="grid">
+          <div class="feature">
+            <h3>Native DNR Blocking</h3>
+            <p>
+              Compiles bundled EasyList, EasyPrivacy, and Peter Lowe rulesets
+              into Chrome Manifest V3 Declarative Net Request rules.
+            </p>
+          </div>
+          <div class="feature">
+            <h3>Cosmetic Element Hiding</h3>
+            <p>
+              Applies domain-scoped CSS rules and includes an on-demand Element
+              Picker to hide unwanted slots manually.
+            </p>
+          </div>
+          <div class="feature">
+            <h3>Privacy by Default</h3>
+            <p>
+              Makes zero external network requests on default install. Optional
+              remote filter-list updates connect only to the HTTPS list host you
+              choose.
+            </p>
+          </div>
+          <div class="feature">
+            <h3>Local 7-Day Stats</h3>
+            <p>
+              Tracks anonymous category counts locally in extension storage when
+              you open the popup — no URLs, domains, or cookies are saved.
+            </p>
+          </div>
+        </div>
+
+        <h2>About Release Automation (AdFree Publisher)</h2>
+        <p>
+          The OAuth application <strong>AdFree Publisher</strong> is used solely
+          by the extension maintainer to upload and manage releases of
+          <strong>AdFree — Ad &amp; Tracker Blocker</strong>
+          (Chrome Web Store item ID <code>kknmemimcoiopnpcnddikgldnggplhbc</code>)
+          through the official Chrome Web Store API. It does not request access
+          to end-user Google accounts or personal data.
+        </p>
+
+        <h2>Documentation &amp; Legal</h2>
+        <ul>
+          <li>
+            <a href="./privacy.html">Privacy Policy</a> — Details on local
+            storage, permissions, optional filter-list fetches, and Limited Use
+            commitments.
+          </li>
+          <li>
+            <a href="./terms.html">Terms of Service</a> — Usage terms for the
+            open-source extension.
+          </li>
+          <li>
+            <a href="https://github.com/devaraj22/adfree/issues">
+              Issue Tracker &amp; Contact
+            </a>
+            — Bug reports, filter issues, and privacy inquiries.
+          </li>
+        </ul>
+      </main>
+
+      <footer>
+        <span>AdFree — Ad &amp; Tracker Blocker (Manifest V3)</span>
+        <span>
+          <a href="./privacy.html">Privacy Policy</a> ·
+          <a href="./terms.html">Terms of Service</a> ·
+          <a href="https://github.com/devaraj22/adfree">GitHub</a>
+        </span>
+      </footer>
+    </div>
+  </body>
+</html>
