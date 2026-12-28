@@ -109,38 +109,41 @@ export default defineConfig({
         : []),
     ],
   }),
-  manifest: {
-    name: 'AdFree — Ad & Tracker Blocker',
-    short_name: 'AdFree',
-    description: pkg.description,
-    version: pkg.version,
-    minimum_chrome_version: '105',
-    homepage_url: 'https://github.com/devaraj22/adfree',
-    permissions: ['declarativeNetRequest', 'storage', 'alarms', 'activeTab', 'scripting'],
-    host_permissions: ['http://*/*', 'https://*/*'],
-    icons: {
-      16: 'icon/16.png',
-      32: 'icon/32.png',
-      48: 'icon/48.png',
-      128: 'icon/128.png',
-    },
-    action: {
-      default_title: 'AdFree',
-      default_icon: {
+  manifest: ({ browser }) => {
+    const isSafari = browser === 'safari';
+    return {
+      name: 'AdFree — Ad & Tracker Blocker',
+      short_name: 'AdFree',
+      description: pkg.description,
+      version: pkg.version,
+      ...(isSafari ? {} : { minimum_chrome_version: '105' }),
+      homepage_url: 'https://github.com/devaraj22/adfree',
+      permissions: ['declarativeNetRequest', 'storage', 'alarms', 'activeTab', 'scripting'],
+      host_permissions: ['http://*/*', 'https://*/*'],
+      icons: {
         16: 'icon/16.png',
         32: 'icon/32.png',
         48: 'icon/48.png',
+        128: 'icon/128.png',
       },
-    },
-    declarative_net_request: {
-      rule_resources: ruleResources,
-    },
-    web_accessible_resources: [
-      {
-        resources: ['redirects/*'],
-        matches: ['http://*/*', 'https://*/*'],
-        use_dynamic_url: true,
+      action: {
+        default_title: 'AdFree',
+        default_icon: {
+          16: 'icon/16.png',
+          32: 'icon/32.png',
+          48: 'icon/48.png',
+        },
       },
-    ],
+      declarative_net_request: {
+        rule_resources: ruleResources,
+      },
+      web_accessible_resources: [
+        {
+          resources: ['redirects/*'],
+          matches: ['http://*/*', 'https://*/*'],
+          ...(isSafari ? {} : { use_dynamic_url: true }),
+        },
+      ],
+    };
   },
 });

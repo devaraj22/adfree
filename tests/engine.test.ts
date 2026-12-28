@@ -19,6 +19,14 @@ import { isValidDnrDomain, parseFilterList } from '../src/core/parser/abp-parser
 import { AtomicRuleManager } from '../src/core/rules/rule-manager';
 import type { DnrRule } from '../src/core/types';
 import {
+  buildSmoothChartPath,
+  classifyMatchedRule,
+  createEmptyStatsStore,
+  recordMatchedRules,
+  summarizeStatsWindow,
+  toLocalDateKey,
+} from '../src/core/stats';
+import {
   isAllowedRemoteSubscriptionUrl,
   validateRemoteSubscriptionUrl,
 } from '../src/core/url-security';
@@ -30,7 +38,9 @@ import {
 } from '../src/services/engine.service';
 import {
   createDefaultSettings,
+  loadSettings,
   sanitizeSettingsImport,
+  STORAGE_KEYS,
 } from '../src/services/storage.service';
 import { TEST_AD_LIST, TEST_PRIVACY_LIST } from './fixtures/sample-lists';
 
@@ -556,6 +566,97 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
       );
     } finally {
       fetchSpy.mockRestore();
+    }
+  });
+
+  it('classifies matched DNR rules, deduplicates local stats, prunes old days, and builds valid SVG paths', () => {
+    expect(classifyMatchedRule('ads_core_static', 10)).toBe('ads');
+    expect(classifyMatchedRule('privacy_core_static', 12)).toBe('trackers');
+    expect(classifyMatchedRule('peter_lowe_static', 1)).toBe('trackers');
+    expect(classifyMatchedRule('annoyances_core_static', 5)).toBe('other');
+    expect(classifyMatchedRule('_dynamic', 85002)).toBe('youtube');
+    expect(classifyMatchedRule('_dynamic', 50010)).toBe('other');
+    expect(classifyMatchedRule('_dynamic', 90001)).toBeNull(); // Allowlist rule excluded
+
+    const now = new Date('2026-12-22T12:00:00');
+    const oldDay = new Date('2026-12-01T12:00:00');
+    const ts = now.getTime();
+
+    const first = recordMatchedRules(
+      createEmptyStatsStore(),
+      [
+        { ruleId: 10, rulesetId: 'ads_core_static', tabId: 1, timeStamp: ts },
+        { ruleId: 10, rulesetId: 'ads_core_static', tabId: 1, timeStamp: ts }, // duplicate
+        { ruleId: 85002, rulesetId: '_dynamic', tabId: 1, timeStamp: ts + 50 },
+        { ruleId: 90001, rulesetId: '_dynamic', tabId: 1, timeStamp: ts + 60 }, // allowlist ignored
+        { ruleId: 1, rulesetId: 'privacy_core_static', tabId: 1, timeStamp: oldDay.getTime() }, // out of 7-day window
+      ],
+      now
+    );
+
+    expect(first.added).toBe(2);
+    expect(first.store.days[toLocalDateKey(oldDay)]).toBeUndefined();
+
+    const summaryAll = summarizeStatsWindow(first.store, 'all', now);
+    expect(summaryAll.points).toHaveLength(7);
+    expect(summaryAll.totals).toEqual({ ads: 1, trackers: 0, youtube: 1, other: 0 });
+    expect(summaryAll.grandTotal).toBe(2);
+
+    const summaryAds = summarizeStatsWindow(first.store, 'ads', now);
+    expect(summaryAds.grandTotal).toBe(1);
+
+    const zeroChart = buildSmoothChartPath([0, 0, 0, 0, 0, 0, 0], 280, 104);
+    expect(zeroChart.maxVal).toBe(0);
+    expect(zeroChart.peakIndex).toBe(-1);
+    expect(zeroChart.linePath).not.toContain('NaN');
+
+    const activeChart = buildSmoothChartPath([0, 2, 5, 3, 1, 0, 4], 280, 104);
+    expect(activeChart.maxVal).toBe(5);
+    expect(activeChart.peakIndex).toBe(2);
+    expect(activeChart.areaPath).toContain('Z');
+  });
+
+  it('migrates legacy v1.0.0 settings from cleargate_settings_v1 into adfree_settings_v1', async () => {
+    const store = new Map<string, string>();
+    store.set(
+      'cleargate_settings_v1',
+      JSON.stringify({
+        allowlist: ['https://www.KeepMe.com/path'],
+        customRulesRaw: 'keepme.com##.promo\n',
+        youtubeAdsEnabled: false,
+      })
+    );
+
+    const prevLocalStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+
+    try {
+      const migrated = await loadSettings();
+      expect(migrated.allowlist).toEqual(['keepme.com']);
+      expect(migrated.customRulesRaw).toBe('keepme.com##.promo\n');
+      expect(migrated.youtubeAdsEnabled).toBe(false);
+      expect(store.has(STORAGE_KEYS.SETTINGS)).toBe(true);
+      expect(store.has('cleargate_settings_v1')).toBe(true);
+    } finally {
+      if (prevLocalStorage === undefined) {
+        delete (globalThis as { localStorage?: Storage }).localStorage;
+      } else {
+        Object.defineProperty(globalThis, 'localStorage', {
+          configurable: true,
+          value: prevLocalStorage,
+        });
+      }
     }
   });
 });

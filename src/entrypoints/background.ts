@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import { APP_DEFAULTS, SUBSCRIPTION_CATALOG } from '../config/app.config';
 import {
   formatCosmeticCss,
+  isSafeCssSelector,
   resolveCosmeticSelectorsFromIndex,
   resolveProceduralRulesFromIndex,
 } from '../core/compiler/cosmetic-compiler';
@@ -16,9 +17,11 @@ import {
 } from '../services/engine.service';
 import {
   loadSettings,
+  MAX_CUSTOM_RULES_CHARS,
   saveSettings,
   STORAGE_KEYS,
   subscribeStorageChanges,
+  updateSettings,
 } from '../services/storage.service';
 
 const SYNC_ALARM_NAME = 'adfree-rules-refresh';
@@ -203,13 +206,57 @@ function resolveSenderHostname(
     : '';
 }
 
+async function appendCustomCosmeticRule(
+  hostname: string,
+  selector: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanHost = normalizeDomainInput(hostname);
+  const cleanSelector = selector.trim();
+  if (!cleanHost) {
+    return { ok: false, error: 'Unsupported page hostname.' };
+  }
+  if (
+    !cleanSelector ||
+    cleanSelector.length > 256 ||
+    /[\r\n]/.test(cleanSelector) ||
+    !isSafeCssSelector(cleanSelector)
+  ) {
+    return { ok: false, error: 'Invalid CSS selector.' };
+  }
+
+  const ruleLine = `${cleanHost}##${cleanSelector}`;
+  let duplicate = false;
+  let tooLarge = false;
+
+  await updateSettings((current) => {
+    const existingLines = current.customRulesRaw.split(/\r?\n/).map((l) => l.trim());
+    if (existingLines.includes(ruleLine)) {
+      duplicate = true;
+      return current;
+    }
+    const separator =
+      current.customRulesRaw.length === 0 || current.customRulesRaw.endsWith('\n')
+        ? ''
+        : '\n';
+    const nextRaw = `${current.customRulesRaw}${separator}${ruleLine}\n`;
+    if (nextRaw.length > MAX_CUSTOM_RULES_CHARS) {
+      tooLarge = true;
+      return current;
+    }
+    return {
+      ...current,
+      customRulesRaw: nextRaw,
+      lastSyncedAt: new Date().toISOString(),
+    };
+  });
+
+  if (tooLarge) return { ok: false, error: 'Custom rules exceed 1 MB limit.' };
+  return { ok: true, ...(duplicate ? { error: 'Rule already exists.' } : {}) };
+}
+
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (
-      !message ||
-      typeof message !== 'object' ||
-      (message as { type?: unknown }).type !== 'ADFREE_GET_COSMETIC'
-    ) {
+    if (!message || typeof message !== 'object') {
       return false;
     }
 
@@ -217,16 +264,31 @@ export default defineBackground(() => {
       return false;
     }
 
-    const hostname = resolveSenderHostname(
-      sender,
-      (message as { hostname?: unknown }).hostname
-    );
+    const msg = message as {
+      type?: unknown;
+      hostname?: unknown;
+      selector?: unknown;
+    };
 
-    void resolveCosmeticForHost(hostname)
-      .then((res) => sendResponse(res))
-      .catch(() => sendResponse({ cssText: '', proceduralRules: [] }));
+    if (msg.type === 'ADFREE_GET_COSMETIC') {
+      const hostname = resolveSenderHostname(sender, msg.hostname);
+      void resolveCosmeticForHost(hostname)
+        .then((res) => sendResponse(res))
+        .catch(() => sendResponse({ cssText: '', proceduralRules: [] }));
+      return true;
+    }
 
-    return true;
+    if (msg.type === 'ADFREE_ADD_CUSTOM_RULE') {
+      // Strictly derive hostname from sender.url so a frame cannot target another site
+      const hostname = resolveSenderHostname(sender, undefined);
+      const selector = typeof msg.selector === 'string' ? msg.selector : '';
+      void appendCustomCosmeticRule(hostname, selector)
+        .then((res) => sendResponse(res))
+        .catch(() => sendResponse({ ok: false, error: 'Failed to save rule.' }));
+      return true;
+    }
+
+    return false;
   });
 
   browser.runtime.onStartup.addListener(() => {

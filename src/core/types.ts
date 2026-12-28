@@ -191,3 +191,17 @@ export interface EvaluationResult {
   evaluatedCount: number;
   reason: string;
 }
+
+export type StatsCategory = 'ads' | 'trackers' | 'youtube' | 'other';
+
+export interface DailyStatsCounts {
+  ads: number;
+  trackers: number;
+  youtube: number;
+  other: number;
+}
+
+export interface LocalStatsStore {
+  days: Record<string, DailyStatsCounts>;
+  seenKeys: string[];
+}

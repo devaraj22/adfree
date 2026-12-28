@@ -1,7 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { browser } from 'wxt/browser';
-import { IconArrowLeft, IconBrandMark } from '../../components/Icons';
-import { getAppMetadata, SUBSCRIPTION_CATALOG } from '../../config/app.config';
+import { IconBrandMark, IconExternalLink } from '../../components/Icons';
+import {
+  APP_LINKS,
+  getAppMetadata,
+  SUBSCRIPTION_CATALOG,
+} from '../../config/app.config';
 import { STATIC_COSMETIC_COUNTS } from '../../config/static-cosmetic';
 import { CHROME_MV3_QUOTAS } from '../../core/constants';
 import type { QuotaUsage } from '../../core/types';
@@ -23,14 +26,18 @@ const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: 'diagnostics', label: 'Diagnostics' },
 ];
 
+function readInitialSection(): SettingsSection {
+  if (typeof window === 'undefined') return 'general';
+  const rawHash = window.location.hash.replace(/^#/, '');
+  const match = NAV_ITEMS.find((item) => item.id === rawHash);
+  return match ? match.id : 'general';
+}
+
 export default function App() {
-  const [history, setHistory] = useState<SettingsSection[]>(['general']);
-  const section = history[history.length - 1] ?? 'general';
+  const [section, setSection] = useState<SettingsSection>(readInitialSection);
   const { settings, summary, mutateSettings } = useExtensionState();
   const appMeta = getAppMetadata();
-  const isExtensionRuntime = Boolean(browser?.runtime?.id);
 
-  // Lightweight fallback quota derived from static metadata without parsing raw lists on every render
   const fallbackQuota = useMemo<QuotaUsage>(() => {
     let staticCount = 0;
     let cosmeticCount = 0;
@@ -57,44 +64,6 @@ export default function App() {
   }, [settings]);
 
   const effectiveQuota = summary?.quota ?? fallbackQuota;
-  const effectiveActiveRuleCount =
-    summary?.totalActiveRules ??
-    effectiveQuota.staticCount + effectiveQuota.dynamicCount;
-
-  const navigateTo = useCallback((next: SettingsSection) => {
-    setHistory((prev) => {
-      if (prev[prev.length - 1] === next) return prev;
-      return [...prev, next];
-    });
-  }, []);
-
-  const handleBack = useCallback(() => {
-    if (history.length > 1) {
-      setHistory((prev) => prev.slice(0, -1));
-      return;
-    }
-    if (!isExtensionRuntime) {
-      if (window.history.length > 1) {
-        window.history.back();
-      } else {
-        window.location.href = '/';
-      }
-      return;
-    }
-    window.close();
-  }, [history.length, isExtensionRuntime]);
-
-  const canGoBackInSections = history.length > 1;
-  const backLabel = canGoBackInSections
-    ? `Back to ${
-        NAV_ITEMS.find((i) => i.id === history[history.length - 2])?.label ?? 'General'
-      }`
-    : isExtensionRuntime
-      ? 'Close Settings'
-      : 'Back';
-
-  const currentSectionLabel =
-    NAV_ITEMS.find((i) => i.id === section)?.label ?? 'General';
 
   const handleToggleProtection = useCallback(
     (checked: boolean) => {
@@ -276,24 +245,19 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Left Navigation Rail */}
-      <aside className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-5 flex flex-col justify-between">
+    <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg-surface)]">
+      {/* Left Navigation Sidebar */}
+      <aside className="w-full md:w-[220px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-5 flex flex-col justify-between">
         <div>
-          <div className="flex items-center gap-2.5 px-2 pb-4 border-b border-[var(--border-subtle)]">
-            <IconBrandMark className="w-6 h-6 text-[var(--btn-primary)]" />
-            <div className="min-w-0">
-              <h1 className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
-                {appMeta.shortName}
-              </h1>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                Settings &amp; Filter Rules
-              </p>
-            </div>
+          <div className="flex items-center gap-2.5 px-2 pb-5">
+            <IconBrandMark className="w-5 h-5 rounded-[4px]" />
+            <h1 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] truncate">
+              {appMeta.shortName}
+            </h1>
           </div>
 
           <nav
-            className="mt-4 flex md:flex-col gap-1 overflow-x-auto pb-1 md:pb-0"
+            className="flex md:flex-col gap-0.5 overflow-x-auto pb-1 md:pb-0"
             aria-label="Settings sections"
           >
             {NAV_ITEMS.map((item) => {
@@ -302,11 +266,12 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navigateTo(item.id)}
-                  className={`shrink-0 md:w-full text-left px-3 py-2 rounded-md text-[13px] font-medium cursor-pointer transition-colors ${
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setSection(item.id)}
+                  className={`shrink-0 md:w-full text-left px-2.5 py-1.5 rounded-[6px] text-[13px] cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] font-normal'
                   }`}
                 >
                   {item.label}
@@ -316,48 +281,38 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="hidden md:block pt-4 border-t border-[var(--border-subtle)] px-2 text-[11px] text-[var(--text-muted)] space-y-1">
-          <div>Version {appMeta.version}</div>
-          <div>Local-first filtering · No telemetry</div>
+        <div className="hidden md:flex flex-col gap-2 pt-4 mt-6 border-t border-[var(--border-subtle)] px-2 text-[11.5px] text-[var(--text-muted)]">
+          <div className="flex items-center gap-3">
+            <a
+              href={APP_LINKS.privacy}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="af-link inline-flex items-center gap-1"
+            >
+              <span>Privacy</span>
+              <IconExternalLink className="w-2.5 h-2.5" />
+            </a>
+            <a
+              href={APP_LINKS.support}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="af-link inline-flex items-center gap-1"
+            >
+              <span>Support</span>
+              <IconExternalLink className="w-2.5 h-2.5" />
+            </a>
+          </div>
+          <div>v{appMeta.version} · Local-first</div>
         </div>
       </aside>
 
-      {/* Main Content Panel */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Utility & Back Bar */}
-        <header className="h-12 px-6 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-xs">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] font-medium cursor-pointer transition-colors"
-            >
-              <IconArrowLeft className="w-3.5 h-3.5" />
-              <span>{backLabel}</span>
-            </button>
-            <span className="text-[var(--text-muted)]">/</span>
-            <span className="font-medium text-[var(--text-primary)]">
-              {currentSectionLabel}
-            </span>
-          </div>
-
-          {!isExtensionRuntime && (
-            <a
-              href="/src/entrypoints/popup/index.html"
-              className="cg-link text-xs font-medium hover:underline"
-            >
-              Popup preview
-            </a>
-          )}
-        </header>
-
-        <main className="flex-1 px-6 py-8 max-w-3xl w-full">
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 px-6 py-8 md:px-12 md:py-10">
+        <div className="max-w-[680px]">
           {section === 'general' && (
             <GeneralSection
               appName={appMeta.shortName}
               settings={settings}
-              activeRuleCount={effectiveActiveRuleCount}
-              quota={effectiveQuota}
               onToggleProtection={handleToggleProtection}
               onToggleCosmetic={handleToggleCosmetic}
               onToggleScriptlets={handleToggleScriptlets}
@@ -403,8 +358,8 @@ export default function App() {
               protectionEnabled={settings.protectionEnabled}
             />
           )}
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

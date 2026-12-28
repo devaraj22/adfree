@@ -1,7 +1,12 @@
 import { FormEvent, useState } from 'react';
+import { Button } from '../../../components/Button';
+import { SectionHeader } from '../../../components/SectionHeader';
+import { SettingsRow } from '../../../components/SettingsRow';
+import { StatusBanner } from '../../../components/StatusBanner';
 import { Switch } from '../../../components/Switch';
 import { SUBSCRIPTION_CATALOG } from '../../../config/app.config';
 import type { ExtensionSettings } from '../../../core/types';
+import { useTemporaryMessage } from '../../../hooks/useTemporaryMessage';
 import { fetchRemoteFilterList } from '../../../services/engine.service';
 
 interface FilterListsSectionProps {
@@ -30,20 +35,21 @@ export function FilterListsSection({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [newListName, setNewListName] = useState('');
   const [newListUrl, setNewListUrl] = useState('');
-  const [statusMsg, setStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
+  const { message, show, clear } = useTemporaryMessage(4500);
 
   const handleRefreshBuiltIn = async (subId: string, sourceUrl: string, label: string) => {
     setBusyId(subId);
-    setStatusMsg(null);
+    clear();
     try {
       const content = await fetchRemoteFilterList(sourceUrl);
       await onSaveRemoteOverride(subId, content);
-      setStatusMsg({ text: `${label} updated from source.`, isError: false });
+      show(`${label} updated from source.`, 'ok');
     } catch (err) {
-      setStatusMsg({
-        text: err instanceof Error ? err.message : `Failed to update ${label}.`,
-        isError: true,
-      });
+      show(
+        err instanceof Error ? err.message : `Failed to update ${label}.`,
+        'error',
+        null
+      );
     } finally {
       setBusyId(null);
     }
@@ -51,15 +57,16 @@ export function FilterListsSection({
 
   const handleResetBuiltIn = async (subId: string, label: string) => {
     setBusyId(subId);
-    setStatusMsg(null);
+    clear();
     try {
       await onResetRemoteOverride(subId);
-      setStatusMsg({ text: `${label} reset to bundled static ruleset.`, isError: false });
+      show(`${label} reset to bundled snapshot.`, 'ok');
     } catch (err) {
-      setStatusMsg({
-        text: err instanceof Error ? err.message : `Failed to reset ${label}.`,
-        isError: true,
-      });
+      show(
+        err instanceof Error ? err.message : `Failed to reset ${label}.`,
+        'error',
+        null
+      );
     } finally {
       setBusyId(null);
     }
@@ -67,16 +74,17 @@ export function FilterListsSection({
 
   const handleRefreshCustom = async (id: string, sourceUrl: string, label: string) => {
     setBusyId(id);
-    setStatusMsg(null);
+    clear();
     try {
       const content = await fetchRemoteFilterList(sourceUrl);
       await onUpdateCustomSubscription(id, content);
-      setStatusMsg({ text: `${label} updated from source.`, isError: false });
+      show(`${label} updated from source.`, 'ok');
     } catch (err) {
-      setStatusMsg({
-        text: err instanceof Error ? err.message : `Failed to update ${label}.`,
-        isError: true,
-      });
+      show(
+        err instanceof Error ? err.message : `Failed to update ${label}.`,
+        'error',
+        null
+      );
     } finally {
       setBusyId(null);
     }
@@ -88,7 +96,7 @@ export function FilterListsSection({
     if (!trimmedUrl) return;
 
     setBusyId('add-custom');
-    setStatusMsg(null);
+    clear();
     try {
       const content = await fetchRemoteFilterList(trimmedUrl);
       const fallbackName = new URL(trimmedUrl).hostname;
@@ -99,133 +107,129 @@ export function FilterListsSection({
       );
       setNewListName('');
       setNewListUrl('');
-      setStatusMsg({ text: 'Custom filter list added and applied.', isError: false });
+      show('Custom filter list added.', 'ok');
     } catch (err) {
-      setStatusMsg({
-        text: err instanceof Error ? err.message : 'Failed to fetch filter list.',
-        isError: true,
-      });
+      show(
+        err instanceof Error ? err.message : 'Failed to fetch filter list.',
+        'error',
+        null
+      );
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Filter Lists</h2>
-        <p className="text-[13px] text-[var(--text-secondary)] mt-1">
-          Bundled and custom Adblock Plus filter lists compiled locally into Manifest V3 rules.
-        </p>
-      </div>
+    <div className="space-y-2">
+      <SectionHeader
+        title="Filter Lists"
+        description="Built-in lists ship inside the extension and make zero network requests unless you check for updates."
+      />
 
-      {statusMsg && (
-        <div
-          className={`px-3.5 py-2.5 rounded-md text-xs font-medium border border-[var(--border-subtle)] ${
-            statusMsg.isError
-              ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
-              : 'bg-[var(--status-ok-bg)] text-[var(--status-ok)]'
-          }`}
-        >
-          {statusMsg.text}
+      {message && (
+        <div className="pt-2">
+          <StatusBanner tone={message.tone} message={message.text} />
         </div>
       )}
 
-      <div className="cg-surface rounded-lg p-4 flex items-center justify-between gap-4">
-        <div>
-          <div className="text-[14px] font-medium text-[var(--text-primary)]">
-            Auto-refresh remote filter lists
-          </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Bundled lists make zero network requests. When you update a built-in list or add a custom HTTPS subscription, AdFree refreshes it every 12 hours unless turned off.
-          </p>
-        </div>
-        <Switch
-          checked={settings.autoUpdateRemoteLists}
-          onChange={onToggleAutoUpdateRemoteLists}
-          label="Toggle automatic remote filter list refresh"
-        />
-      </div>
-
-      <div className="cg-surface rounded-lg divide-y divide-[var(--border-subtle)]">
+      <div className="divide-y divide-[var(--border-subtle)]">
         {SUBSCRIPTION_CATALOG.map((sub) => {
           const enabled = settings.enabledSubscriptions[sub.id] ?? sub.enabled;
           const override = settings.remoteOverrides[sub.id];
+          const countLabel = override
+            ? 'Remote override'
+            : sub.staticRuleCount
+              ? `${sub.staticRuleCount.toLocaleString()} rules`
+              : 'Built-in';
           const updatedLabel = override
-            ? `Remote override (${new Date(override.lastUpdated).toLocaleDateString()})`
-            : `Bundled (${sub.version})`;
+            ? `Updated ${new Date(override.lastUpdated).toLocaleDateString()}`
+            : `Bundled ${sub.version}`;
 
           return (
-            <div key={sub.id} className="p-4 flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[14px] font-medium text-[var(--text-primary)]">
-                    {sub.name}
+            <SettingsRow
+              key={sub.id}
+              title={
+                <span className="inline-flex flex-wrap items-baseline gap-2">
+                  <span>{sub.name}</span>
+                  <span className="text-[11.5px] font-normal text-[var(--text-muted)] tabular-nums">
+                    {countLabel}
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                    {override
-                      ? 'Dynamic ruleset'
-                      : sub.staticRuleCount
-                        ? `${sub.staticRuleCount.toLocaleString()} static rules`
-                        : sub.bucket === 'static'
-                          ? 'Built-in ruleset'
-                          : 'Dynamic ruleset'}
-                  </span>
-                </div>
-                <p className="text-[13px] text-[var(--text-secondary)]">{sub.description}</p>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
-                  <span>License: {sub.license}</span>
-                  <span>·</span>
+                </span>
+              }
+              description={sub.description}
+              meta={
+                <>
+                  <span>{sub.license}</span>
+                  <span aria-hidden="true">·</span>
                   <span>{updatedLabel}</span>
-                  <span>·</span>
+                  <span aria-hidden="true">·</span>
                   <button
                     type="button"
                     disabled={busyId !== null}
-                    onClick={() => void handleRefreshBuiltIn(sub.id, sub.sourceUrl, sub.name)}
-                    className="cg-link font-medium hover:underline cursor-pointer disabled:opacity-50"
+                    onClick={() =>
+                      void handleRefreshBuiltIn(sub.id, sub.sourceUrl, sub.name)
+                    }
+                    className="af-link font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
-                    {busyId === sub.id ? 'Updating...' : 'Check for updates'}
+                    {busyId === sub.id ? 'Updating…' : 'Update'}
                   </button>
                   {override && (
                     <>
-                      <span>·</span>
+                      <span aria-hidden="true">·</span>
                       <button
                         type="button"
                         disabled={busyId !== null}
                         onClick={() => void handleResetBuiltIn(sub.id, sub.name)}
-                        className="text-[var(--text-secondary)] font-medium hover:underline cursor-pointer disabled:opacity-50"
+                        className="af-link font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                       >
-                        Reset to bundled
+                        Reset
                       </button>
                     </>
                   )}
-                </div>
-              </div>
-
-              <Switch
-                checked={enabled}
-                onChange={(val) => onToggleSubscription(sub.id, val)}
-                label={`Toggle ${sub.name}`}
-              />
-            </div>
+                </>
+              }
+              control={
+                <Switch
+                  checked={enabled}
+                  onChange={(val) => onToggleSubscription(sub.id, val)}
+                  label={`Toggle ${sub.name}`}
+                />
+              }
+            />
           );
         })}
       </div>
 
-      {/* Custom Remote Subscriptions */}
-      <div className="space-y-3">
-        <h3 className="text-[14px] font-medium text-[var(--text-primary)]">
-          Custom Subscriptions
-        </h3>
+      {/* Custom Subscriptions & Remote Updates */}
+      <section className="pt-6 mt-4 border-t border-[var(--border-subtle)] space-y-4">
+        <SettingsRow
+          title="Auto-refresh remote lists"
+          description="Refreshes updated built-in or custom HTTPS lists every 12 hours."
+          control={
+            <Switch
+              checked={settings.autoUpdateRemoteLists}
+              onChange={onToggleAutoUpdateRemoteLists}
+              label="Toggle automatic remote filter list refresh"
+            />
+          }
+        />
 
-        <form onSubmit={(e) => void handleAddList(e)} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+          <h3 className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+            Custom Subscriptions
+          </h3>
+
+        <form
+          onSubmit={(e) => void handleAddList(e)}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-2"
+        >
           <input
             type="text"
             value={newListName}
             onChange={(e) => setNewListName(e.target.value)}
-            placeholder="List name (optional)"
+            placeholder="Name (optional)"
             aria-label="Filter list name"
-            className="cg-input sm:col-span-4 rounded-md px-3 py-2 text-[13px]"
+            className="af-input sm:col-span-4 rounded-[6px] px-3 py-1.5 text-[12.5px]"
           />
           <input
             type="url"
@@ -234,62 +238,73 @@ export function FilterListsSection({
             onChange={(e) => setNewListUrl(e.target.value)}
             placeholder="https://example.org/filters.txt"
             aria-label="HTTPS filter list URL"
-            className="cg-input sm:col-span-6 rounded-md px-3 py-2 text-[13px] font-mono"
+            className="af-input sm:col-span-6 rounded-[6px] px-3 py-1.5 text-[12.5px] font-mono"
           />
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={busyId !== null}
-            className="cg-btn-primary sm:col-span-2 px-3 py-2 rounded-md text-[13px] font-medium cursor-pointer disabled:opacity-50"
+            className="sm:col-span-2"
           >
-            {busyId === 'add-custom' ? 'Adding...' : 'Add list'}
-          </button>
+            {busyId === 'add-custom' ? 'Adding…' : 'Add list'}
+          </Button>
         </form>
 
         {settings.customSubscriptions.length > 0 && (
-          <div className="cg-surface rounded-lg divide-y divide-[var(--border-subtle)]">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {settings.customSubscriptions.map((custom) => (
-              <div key={custom.id} className="p-3.5 flex items-center justify-between gap-4">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-[13px] font-medium text-[var(--text-primary)] truncate">
-                    {custom.name}
-                  </div>
-                  <div className="text-xs font-mono text-[var(--text-muted)] truncate">
-                    {custom.sourceUrl}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                    <span>Updated {new Date(custom.lastUpdated).toLocaleDateString()}</span>
-                    <span>·</span>
+              <SettingsRow
+                key={custom.id}
+                title={custom.name}
+                meta={
+                  <>
+                    <span className="font-mono truncate max-w-[300px]">
+                      {custom.sourceUrl}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Updated {new Date(custom.lastUpdated).toLocaleDateString()}
+                    </span>
+                    <span aria-hidden="true">·</span>
                     <button
                       type="button"
                       disabled={busyId !== null}
                       onClick={() =>
-                        void handleRefreshCustom(custom.id, custom.sourceUrl, custom.name)
+                        void handleRefreshCustom(
+                          custom.id,
+                          custom.sourceUrl,
+                          custom.name
+                        )
                       }
-                      className="cg-link font-medium hover:underline cursor-pointer disabled:opacity-50"
+                      className="af-link font-medium cursor-pointer disabled:opacity-45"
                     >
-                      {busyId === custom.id ? 'Updating...' : 'Check for updates'}
+                      {busyId === custom.id ? 'Updating…' : 'Update'}
                     </button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onRemoveCustomSubscription(custom.id)}
-                    className="text-xs font-medium text-[var(--status-danger)] hover:underline cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                  <Switch
-                    checked={custom.enabled}
-                    onChange={(val) => onToggleCustomSubscription(custom.id, val)}
-                    label={`Toggle ${custom.name}`}
-                  />
-                </div>
-              </div>
+                  </>
+                }
+                control={
+                  <>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => onRemoveCustomSubscription(custom.id)}
+                    >
+                      Remove
+                    </Button>
+                    <Switch
+                      checked={custom.enabled}
+                      onChange={(val) => onToggleCustomSubscription(custom.id, val)}
+                      label={`Toggle ${custom.name}`}
+                    />
+                  </>
+                }
+              />
             ))}
           </div>
         )}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

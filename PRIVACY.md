@@ -1,7 +1,7 @@
 # Privacy Policy — AdFree (Ad & Tracker Blocker)
 
 **Effective Date:** December 21, 2026  
-**Last Updated:** December 21, 2026  
+**Last Updated:** December 28, 2026  
 **Extension:** AdFree — Ad & Tracker Blocker (Manifest V3)  
 **Repository / Contact:** https://github.com/devaraj22/adfree/issues
 
@@ -28,6 +28,7 @@ AdFree uses `chrome.storage.local` to store only the preferences and filter data
 - Enabled/disabled state of built-in filter lists
 - Any remote filter-list updates or custom HTTPS subscriptions you explicitly download
 - Compiled rule-count diagnostics and last-sync timestamps
+- Anonymous daily blocked-request counters by category (`ads`, `trackers`, `youtube`, `other`) for the last 7 days, recorded locally when you open the popup on a page (no URLs, domains, or browsing history are stored)
 
 This data stays strictly on your device inside Chrome's extension storage. You can export your settings as JSON, remove individual items, or delete all stored data by uninstalling the extension.
 
@@ -60,8 +61,8 @@ Once you have downloaded a remote override or added an enabled custom subscripti
 - **`declarativeNetRequest`**: Applies blocking, exception, redirect-stub, and query-parameter stripping rules natively inside Chrome without exposing raw network traffic to extension JavaScript.
 - **`storage`**: Persists your settings, allowlist, custom rules, and downloaded filter lists locally.
 - **`alarms`**: Schedules optional 12-hour refreshes only when you have remotely overridden a built-in list or added a custom subscription (and auto-refresh is enabled).
-- **`activeTab`**: Reads the active tab's hostname when you open the popup so you can pause or resume blocking on that site.
-- **`scripting`**: Registers local `MAIN`-world protection scripts (`scriptlets.js` and `youtube.js`) with native `excludeMatches` for your allowlisted domains.
+- **`activeTab`**: Reads the active tab's hostname when you open the popup so you can pause or resume blocking on that site, queries tab-scoped `declarativeNetRequest.getMatchedRules` for local 7-day blocked-request counts, and grants temporary access for the on-demand Element Picker when clicked.
+- **`scripting`**: Registers local `MAIN`-world protection scripts (`scriptlets.js` and `youtube.js`) with native `excludeMatches` for your allowlisted domains, and injects the bundled local Element Picker (`picker.js`) when you click **Block element manually**.
 - **`host_permissions` (`http://*/*`, `https://*/*`)**: Required for `declarativeNetRequest` redirect / `$removeparam` actions, domain-scoped cosmetic CSS injection, local protection scripts, and optional HTTPS filter-list downloads.
 
 ---

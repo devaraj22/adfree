@@ -44,6 +44,13 @@ const staticRuleCounts = staticCountsJson as Record<string, number>;
 
 export const APP_DEFAULTS: AppDefaults = defaultsJson;
 
+export const APP_LINKS = {
+  repo: 'https://github.com/devaraj22/adfree',
+  privacy: 'https://github.com/devaraj22/adfree/blob/main/PRIVACY.md',
+  support: 'https://github.com/devaraj22/adfree/issues',
+  reportIssue: 'https://github.com/devaraj22/adfree/issues/new',
+} as const;
+
 export const SUBSCRIPTION_CATALOG: Subscription[] = (
   subscriptionsJson as SubscriptionConfigItem[]
 ).map((item) => ({

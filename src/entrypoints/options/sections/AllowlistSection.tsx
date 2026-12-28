@@ -1,4 +1,6 @@
 import { FormEvent, useState } from 'react';
+import { Button } from '../../../components/Button';
+import { SectionHeader } from '../../../components/SectionHeader';
 import { normalizeDomainInput } from '../../../core/compiler/dnr-compiler';
 
 interface AllowlistSectionProps {
@@ -35,14 +37,12 @@ export function AllowlistSection({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Allowlist</h2>
-        <p className="text-[13px] text-[var(--text-secondary)] mt-1">
-          Websites listed here bypass both network blocking and cosmetic element hiding.
-        </p>
-      </div>
+      <SectionHeader
+        title="Allowlist"
+        description="Sites added here bypass network blocking, element hiding, and scriptlets."
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-2">
+      <form onSubmit={handleSubmit} className="space-y-2" noValidate>
         <div className="flex gap-2">
           <input
             type="text"
@@ -51,19 +51,24 @@ export function AllowlistSection({
               setDomainInput(e.target.value);
               if (inputError) setInputError(null);
             }}
-            placeholder="domain.com"
+            placeholder="example.com"
             aria-label="Website domain to allowlist"
-            className="cg-input flex-1 rounded-md px-3 py-2 text-[13px] font-mono"
+            aria-invalid={Boolean(inputError)}
+            aria-describedby={inputError ? 'allowlist-error' : undefined}
+            className="af-input flex-1 rounded-[6px] px-3 py-1.5 text-[13px] font-mono"
           />
-          <button
-            type="submit"
-            className="cg-btn-primary px-4 py-2 rounded-md text-[13px] font-medium cursor-pointer transition-colors"
-          >
+          <Button type="submit" variant="primary" size="md">
             Add site
-          </button>
+          </Button>
         </div>
         {inputError && (
-          <p className="text-xs text-[var(--status-danger)]">{inputError}</p>
+          <p
+            id="allowlist-error"
+            role="alert"
+            className="text-[12px] text-[var(--status-danger)]"
+          >
+            {inputError}
+          </p>
         )}
       </form>
 
@@ -72,37 +77,39 @@ export function AllowlistSection({
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Filter allowlisted domains..."
+          placeholder="Filter allowlisted domains…"
           aria-label="Filter allowlisted domains"
-          className="cg-input w-full rounded-md px-3 py-1.5 text-xs"
+          className="af-input w-full rounded-[6px] px-3 py-1.5 text-[12.5px]"
         />
       )}
 
-      <div className="cg-surface rounded-lg divide-y divide-[var(--border-subtle)]">
-        {filtered.length === 0 ? (
-          <div className="p-6 text-center text-[13px] text-[var(--text-muted)]">
-            {allowlist.length === 0
-              ? 'No websites are allowlisted.'
-              : 'No matching domains found.'}
-          </div>
-        ) : (
-          filtered.map((domain) => (
-            <div
+      {filtered.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-[var(--text-muted)] border-t border-[var(--border-subtle)]">
+          {allowlist.length === 0
+            ? 'No websites are allowlisted.'
+            : 'No matching domains found.'}
+        </p>
+      ) : (
+        <ul className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]">
+          {filtered.map((domain) => (
+            <li
               key={domain}
-              className="px-4 py-2.5 flex items-center justify-between gap-4 text-[13px]"
+              className="py-2.5 flex items-center justify-between gap-4 text-[13px]"
             >
-              <span className="font-mono text-[var(--text-primary)]">{domain}</span>
-              <button
-                type="button"
+              <span className="font-mono text-[var(--text-primary)] truncate">
+                {domain}
+              </span>
+              <Button
+                variant="danger"
+                size="sm"
                 onClick={() => onRemoveDomain(domain)}
-                className="text-xs font-medium text-[var(--status-danger)] hover:underline cursor-pointer"
               >
                 Remove
-              </button>
-            </div>
-          ))
-        )}
-      </div>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

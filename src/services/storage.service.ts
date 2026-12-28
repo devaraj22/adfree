@@ -4,17 +4,23 @@ import { normalizeDomainInput } from '../core/compiler/dnr-compiler';
 import type {
   CompiledSummary,
   CustomSubscriptionEntry,
+  DailyStatsCounts,
   ExtensionSettings,
+  LocalStatsStore,
 } from '../core/types';
+import { createEmptyStatsStore } from '../core/stats';
 import { isAllowedRemoteSubscriptionUrl } from '../core/url-security';
 
 export const STORAGE_KEYS = {
-  SETTINGS: 'cleargate_settings_v1',
-  COMPILED_SUMMARY: 'cleargate_compiled_summary_v1',
+  SETTINGS: 'adfree_settings_v1',
+  COMPILED_SUMMARY: 'adfree_compiled_summary_v1',
   COSMETIC_UPDATED_AT: 'adfree_cosmetic_updated_v1',
+  STATS: 'adfree_stats_v1',
 } as const;
 
-const MAX_CUSTOM_RULES_CHARS = 1024 * 1024;
+const LEGACY_SETTINGS_KEY = 'cleargate_settings_v1';
+
+export const MAX_CUSTOM_RULES_CHARS = 1024 * 1024;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const KNOWN_SUBSCRIPTION_IDS = new Set(SUBSCRIPTION_CATALOG.map((s) => s.id));
 
@@ -217,12 +223,20 @@ export function createDefaultSettings(): ExtensionSettings {
 
 export async function loadSettings(): Promise<ExtensionSettings> {
   const defaults = createDefaultSettings();
-  const raw = await readStorageValue<Partial<ExtensionSettings>>(STORAGE_KEYS.SETTINGS);
-  if (!raw) {
+  let raw = await readStorageValue<Partial<ExtensionSettings>>(STORAGE_KEYS.SETTINGS);
+  let migrated = false;
+  if (!isPlainObject(raw)) {
+    const legacy = await readStorageValue<Partial<ExtensionSettings>>(LEGACY_SETTINGS_KEY);
+    if (isPlainObject(legacy)) {
+      raw = legacy;
+      migrated = true;
+    }
+  }
+  if (!isPlainObject(raw)) {
     return defaults;
   }
 
-  return {
+  const settings: ExtensionSettings = {
     protectionEnabled:
       typeof raw.protectionEnabled === 'boolean'
         ? raw.protectionEnabled
@@ -270,6 +284,16 @@ export async function loadSettings(): Promise<ExtensionSettings> {
     customSubscriptions: sanitizeCustomSubscriptions(raw.customSubscriptions),
     lastSyncedAt: typeof raw.lastSyncedAt === 'string' ? raw.lastSyncedAt : null,
   };
+
+  if (migrated) {
+    try {
+      await saveSettings(settings);
+    } catch {
+      // Preserve loaded settings in memory even if persisting the migrated key fails
+    }
+  }
+
+  return settings;
 }
 
 export async function saveSettings(settings: ExtensionSettings): Promise<void> {
@@ -300,6 +324,48 @@ export async function saveCompiledSummary(
 
 export async function loadCompiledSummary(): Promise<CompiledSummary | null> {
   return readStorageValue<CompiledSummary>(STORAGE_KEYS.COMPILED_SUMMARY);
+}
+
+function sanitizeDailyCounts(raw: unknown): DailyStatsCounts | null {
+  if (!isPlainObject(raw)) return null;
+  const num = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+  return {
+    ads: num(raw.ads),
+    trackers: num(raw.trackers),
+    youtube: num(raw.youtube),
+    other: num(raw.other),
+  };
+}
+
+export async function loadStats(): Promise<LocalStatsStore> {
+  const raw = await readStorageValue<unknown>(STORAGE_KEYS.STATS);
+  if (!isPlainObject(raw)) return createEmptyStatsStore();
+
+  const days: Record<string, DailyStatsCounts> = {};
+  if (isPlainObject(raw.days)) {
+    for (const [k, v] of Object.entries(raw.days)) {
+      if (FORBIDDEN_KEYS.has(k) || !/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const sanitized = sanitizeDailyCounts(v);
+      if (sanitized) days[k] = sanitized;
+    }
+  }
+
+  const seenKeys = Array.isArray(raw.seenKeys)
+    ? raw.seenKeys.filter((k): k is string => typeof k === 'string').slice(-400)
+    : [];
+
+  return { days, seenKeys };
+}
+
+export async function saveStats(store: LocalStatsStore): Promise<void> {
+  await writeStorageValues({ [STORAGE_KEYS.STATS]: store });
+}
+
+export async function resetStats(): Promise<LocalStatsStore> {
+  const empty = createEmptyStatsStore();
+  await saveStats(empty);
+  return empty;
 }
 
 export function subscribeStorageChanges(
