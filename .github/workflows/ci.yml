@@ -141,4 +141,4 @@ jobs:
           echo "CHROME_PATH=$CHROME_BIN" >> "$GITHUB_ENV"
 
       - name: Run live Chromium CDP E2E tests
-        run: npm run test:e2e
+        run: xvfb-run --auto-servernum npm run test:e2e -- --headed
