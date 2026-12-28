@@ -129,6 +129,7 @@ jobs:
           sha256sum -c "${ZIP_FILE}.sha256"
           rm -rf chrome-mv3
           unzip -q "${ZIP_FILE}" -d chrome-mv3
+          ls -la chrome-mv3
 
       - name: Install Chromium for Testing
         run: |

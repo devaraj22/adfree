@@ -483,7 +483,20 @@ async function main() {
       cdp.evalIn(
         swSession,
         `(async () => {
-          const manifest = chrome.runtime.getManifest();
+          const manifest = chrome?.runtime?.getManifest?.();
+          if (!chrome?.declarativeNetRequest) {
+            throw new Error(
+              'chrome.declarativeNetRequest unavailable in SW (' +
+                self.location.href +
+                ', id=' +
+                chrome?.runtime?.id +
+                ', manifest=' +
+                JSON.stringify(manifest?.name) +
+                ', keys=' +
+                Object.keys(chrome ?? {}).join(',') +
+                ')'
+            );
+          }
           const enabledRulesets = await chrome.declarativeNetRequest.getEnabledRulesets();
           const dynamicRules = await chrome.declarativeNetRequest.getDynamicRules();
           const registeredScripts = await chrome.scripting.getRegisteredContentScripts();
