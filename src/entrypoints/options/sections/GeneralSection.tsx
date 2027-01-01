@@ -1,4 +1,4 @@
-import { ChangeEvent, useRef } from 'react';
+import { type ChangeEvent, useRef } from 'react';
 import { Button } from '../../../components/Button';
 import { SectionHeader } from '../../../components/SectionHeader';
 import { SettingsRow } from '../../../components/SettingsRow';
