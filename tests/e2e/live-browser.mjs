@@ -954,82 +954,64 @@ async function main() {
 
         await navigateAndWait(cdp, ytTab.sessionId, 'https://www.youtube.com/watch?v=adfree-test');
 
-        // 1. Verify YouTube global & JSON.parse pruning + CSS hiding (without DOM fingerprints or probe tampering)
-        const pruned = await waitForCondition(async () => {
+        // 1. Verify safe YouTube mode hides feed/banner ads without mutating JS globals or DOM fingerprints
+        const safeCheck = await waitForCondition(async () => {
           const r = await cdp.evalIn(
             ytTab.sessionId,
             `({
               hasFingerprintId: Boolean(document.getElementById('adfree-youtube-css')),
-              jsonParseName: JSON.parse.name,
-              respJsonName: Response.prototype.json.name,
-              probeKept: 'adPlacements' in JSON.parse('{"adPlacements":[{"probe":true}]}'),
-              initHasAds: 'adPlacements' in window.ytInitialPlayerResponse || 'playerAds' in window.ytInitialPlayerResponse || 'adSlots' in window.ytInitialPlayerResponse || 'adBreakHeartbeatParams' in window.ytInitialPlayerResponse,
-              initVideoId: window.ytInitialPlayerResponse?.videoDetails?.videoId,
-              parsedHasAds: 'adPlacements' in window.__parsedPlayer || 'playerAds' in window.__parsedPlayer,
+              jsonParseNative: /\\[native code\\]/.test(Function.prototype.toString.call(JSON.parse)),
+              respJsonNative: /\\[native code\\]/.test(Function.prototype.toString.call(Response.prototype.json)),
+              initDescriptorHasGetter: Boolean(Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse')?.get),
+              initHasHeartbeat: 'adBreakHeartbeatParams' in window.ytInitialPlayerResponse,
+              initHasAds: 'adPlacements' in window.ytInitialPlayerResponse,
+              parsedHasAds: 'adPlacements' in window.__parsedPlayer,
               adSlotDisplay: getComputedStyle(document.getElementById('yt-ad-slot')).display,
               inFeedDisplay: getComputedStyle(document.getElementById('yt-in-feed')).display,
               titleDisplay: getComputedStyle(document.getElementById('video-title')).display,
             })`
           );
           return r.adSlotDisplay === 'none' ? r : null;
-        }, 'YouTube scriptlet & CSS injection');
+        }, 'YouTube safe feed/banner CSS injection');
 
-        assert.equal(pruned.hasFingerprintId, false, 'YouTube style must not leak adfree-* ID');
-        assert.equal(pruned.jsonParseName, 'parse');
-        assert.equal(pruned.respJsonName, 'json');
-        assert.equal(pruned.probeKept, true, 'Bare probe objects must not be stripped by JSON.parse');
-        assert.equal(pruned.initHasAds, false, 'ytInitialPlayerResponse ad fields must be stripped');
-        assert.equal(pruned.initVideoId, 'abc123');
-        assert.equal(pruned.parsedHasAds, false, 'JSON.parse player ad fields must be stripped');
-        assert.equal(pruned.adSlotDisplay, 'none');
-        assert.equal(pruned.inFeedDisplay, 'none');
-        assert.notEqual(pruned.titleDisplay, 'none');
+        assert.equal(safeCheck.hasFingerprintId, false, 'YouTube style must not leak adfree-* ID');
+        assert.equal(safeCheck.jsonParseNative, true, 'JSON.parse must remain native');
+        assert.equal(safeCheck.respJsonNative, true, 'Response.prototype.json must remain native');
+        assert.equal(safeCheck.initDescriptorHasGetter, false, 'ytInitialPlayerResponse must remain a plain data property');
+        assert.equal(safeCheck.initHasHeartbeat, true, 'adBreakHeartbeatParams must stay intact');
+        assert.equal(safeCheck.initHasAds, true, 'ytInitialPlayerResponse must not be mutated');
+        assert.equal(safeCheck.parsedHasAds, true, 'JSON.parse output must not be mutated');
+        assert.equal(safeCheck.adSlotDisplay, 'none');
+        assert.equal(safeCheck.inFeedDisplay, 'none');
+        assert.notEqual(safeCheck.titleDisplay, 'none');
 
-        // 2. Verify fetch + Response.prototype.json pruning on /youtubei/v1/player
+        // 2. Verify /youtubei/v1/player fetch response is untouched
         const apiRes = await cdp.evalIn(
           ytTab.sessionId,
           `fetch('https://www.youtube.com/youtubei/v1/player?test=1').then(r => r.json())`
         );
         assert.equal(apiRes.videoDetails.videoId, 'spa-video');
-        assert.equal('adPlacements' in apiRes, false);
-        assert.equal('playerAds' in apiRes, false);
-        assert.equal('adSlots' in apiRes, false);
-        assert.equal(apiRes.contents.length, 1, 'Ad renderers must be removed from contents');
-        assert.equal(apiRes.contents[0].videoRenderer.videoId, 'keep-me');
+        assert.equal('adPlacements' in apiRes, true, 'Player API payload must stay untouched');
+        assert.equal(apiRes.contents.length, 3, 'Player API contents must stay untouched');
 
-        // 3. Verify YouTube DNR rules block /pagead/ and redirect ad_status.js -> noop.js
+        // 3. Verify YouTube compatibility DNR rules allow /pagead/ and /api/stats/ads (no ERR_BLOCKED_BY_CLIENT)
         const failed = [];
-        const responses = [];
         const offFail = cdp.on('Network.loadingFailed', (e) => failed.push(e), ytTab.sessionId);
-        const offResp = cdp.on('Network.responseReceived', (e) => responses.push(e.response), ytTab.sessionId);
         await cdp.evalIn(
           ytTab.sessionId,
           `Promise.all([
             fetch('https://www.youtube.com/pagead/adview?ai=1').catch(() => null),
             fetch('https://www.youtube.com/api/stats/ads?ns=yt').catch(() => null),
-            new Promise((resolve) => {
-              const s = document.createElement('script');
-              s.src = 'https://static.doubleclick.net/instream/ad_status.js';
-              s.onload = () => resolve('ok');
-              s.onerror = () => resolve('err');
-              document.body.appendChild(s);
-              setTimeout(() => resolve('timeout'), 4000);
-            }),
           ])`
         );
-        await waitForCondition(
-          () =>
-            failed.filter((e) => e.errorText === 'net::ERR_BLOCKED_BY_CLIENT').length >= 2 &&
-            responses.some((r) => r.url.endsWith('/redirects/ad_status.js')),
-          'YouTube DNR blocks & ad_status.js stub redirect',
-          8000
+        await sleep(300);
+        const blockedYt = failed.filter(
+          (e) => e.errorText === 'net::ERR_BLOCKED_BY_CLIENT'
         );
-        const adStatusVal = await cdp.evalIn(ytTab.sessionId, 'window.google_ad_status');
-        assert.equal(adStatusVal, 1, 'ad_status.js stub must set window.google_ad_status = 1');
+        assert.equal(blockedYt.length, 0, 'YouTube telemetry/pagead endpoints must not be blocked with ERR_BLOCKED_BY_CLIENT');
         offFail();
-        offResp();
 
-        // 4. Verify playback fallback mutes, fast-forwards, clicks skip, and restores user mute/speed
+        // 4. Verify playback state is never tampered with
         const playback = await cdp.evalIn(
           ytTab.sessionId,
           `new Promise((resolve) => {
@@ -1043,29 +1025,18 @@ async function main() {
             player.classList.add('ad-showing');
 
             setTimeout(() => {
-              const duringAd = {
+              resolve({
                 muted: video.muted,
                 playbackRate: video.playbackRate,
                 skipClicks,
-              };
+              });
               player.classList.remove('ad-showing');
-              setTimeout(() => {
-                resolve({
-                  duringAd,
-                  afterAd: {
-                    muted: video.muted,
-                    playbackRate: video.playbackRate,
-                  },
-                });
-              }, 120);
             }, 200);
           })`
         );
-        assert.equal(playback.duringAd.muted, true, 'Ad must be muted');
-        assert.equal(playback.duringAd.playbackRate, 16, 'Ad must fast-forward');
-        assert.equal(playback.duringAd.skipClicks, 0, 'Skip button must not receive synthetic untrusted clicks');
-        assert.equal(playback.afterAd.muted, false, 'Original mute state must be restored');
-        assert.equal(playback.afterAd.playbackRate, 1.25, 'Original playbackRate must be restored');
+        assert.equal(playback.muted, false, 'Playback mute state must stay untouched');
+        assert.equal(playback.playbackRate, 1.25, 'Playback rate must stay untouched');
+        assert.equal(playback.skipClicks, 0, 'Skip button must not receive synthetic clicks');
 
         // 5. Verify Popup YouTube toggle cleanly disables & re-enables the shield
         await navigateAndWait(cdp, popTab.sessionId, `chrome-extension://${extensionId}/popup.html`);

@@ -476,7 +476,7 @@ export default function App() {
             <SettingsRow
               compact
               title="YouTube ads"
-              description="Video and feed ads"
+              description="Feed & banner ads (safe)"
               control={
                 <Switch
                   checked={settings.youtubeAdsEnabled}

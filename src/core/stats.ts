@@ -38,7 +38,8 @@ export function toLocalDateKey(date: Date = new Date()): string {
 
 /**
  * Classifies a matched DNR rule strictly from its ruleset ID and rule ID range.
- * Allowlist rules (dynamic IDs >= 90001) return null so they are never counted as blocked.
+ * Compatibility allow rules (YouTube safe-mode IDs 85001-90000) and site allowlist
+ * rules (dynamic IDs >= 90001) return null so they are never counted as blocked.
  */
 export function classifyMatchedRule(
   rulesetId: string,
@@ -50,8 +51,7 @@ export function classifyMatchedRule(
   }
   if (rulesetId === 'annoyances_core_static') return 'other';
   if (rulesetId === '_dynamic' || rulesetId === '_session') {
-    if (ruleId >= 90001) return null; // Site allowlist exception rules
-    if (ruleId >= 85001) return 'youtube';
+    if (ruleId >= 85001) return null; // YouTube compatibility & site allowlist exception rules
     return 'other';
   }
   return 'other';
