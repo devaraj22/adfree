@@ -1,10 +1,15 @@
 import type { DnrRule } from './types';
 
-const YOUTUBE_INITIATORS = ['youtube.com', 'youtube-nocookie.com', 'youtu.be'];
+const YOUTUBE_DOMAINS = ['youtube.com', 'youtube-nocookie.com'];
+const YOUTUBE_ALLOW_PRIORITY = 30; // Above static list blocks (1-20), below $important (50) and user allowlist (100)
 
 /**
- * Targeted, low-risk DNR rules for YouTube ad delivery and measurement endpoints.
- * Keeps playback (googlevideo.com/videoplayback), captions, thumbnails, and comments intact.
+ * Non-breaking YouTube compatibility DNR rules.
+ *
+ * Explicitly allows YouTube player ad-attestation and telemetry endpoints that
+ * bundled static lists (EasyList / EasyPrivacy) otherwise hard-block with
+ * ERR_BLOCKED_BY_CLIENT, which triggers YouTube's "Ad blockers violate YouTube's
+ * Terms of Service" playback lockout wall.
  */
 export function buildYouTubeDnrRules(startingId = 85001): DnrRule[] {
   let id = startingId;
@@ -14,94 +19,41 @@ export function buildYouTubeDnrRules(startingId = 85001): DnrRule[] {
     bucket: 'dynamic' as const,
   });
 
+  const allowYouTubePath = (urlFilter: string, label: string): DnrRule => ({
+    id: id++,
+    priority: YOUTUBE_ALLOW_PRIORITY,
+    action: { type: 'allow' },
+    condition: {
+      urlFilter,
+      isUrlFilterCaseSensitive: false,
+      initiatorDomains: YOUTUBE_DOMAINS,
+      requestDomains: YOUTUBE_DOMAINS,
+    },
+    _meta: meta(label),
+  });
+
   return [
-    // Return a realistic ad_status.js stub setting window.google_ad_status = 1
-    // so YouTube's DCLKSTAT probe sees a normal load (state 1) instead of tampered (state 2)
+    // Keep Google's ad_status.js probe genuine so YouTube's DCLKSTAT check sees state 1
     {
       id: id++,
-      priority: 10,
-      action: {
-        type: 'redirect',
-        redirect: { extensionPath: '/redirects/ad_status.js' },
-      },
+      priority: YOUTUBE_ALLOW_PRIORITY,
+      action: { type: 'allow' },
       condition: {
         urlFilter: '||static.doubleclick.net/instream/ad_status.js',
         isUrlFilterCaseSensitive: false,
+        initiatorDomains: YOUTUBE_DOMAINS,
         resourceTypes: ['script'],
       },
-      _meta: meta('||static.doubleclick.net/instream/ad_status.js$script,redirect=ad_status'),
+      _meta: meta('@@||static.doubleclick.net/instream/ad_status.js (YouTube compatibility)'),
     },
-    {
-      id: id++,
-      priority: 15,
-      action: { type: 'block' },
-      condition: {
-        urlFilter: '/pagead/',
-        isUrlFilterCaseSensitive: false,
-        requestDomains: ['youtube.com', 'youtube-nocookie.com'],
-      },
-      _meta: meta('||youtube.com/pagead/ (YouTube Ads)'),
-    },
-    {
-      id: id++,
-      priority: 15,
-      action: { type: 'block' },
-      condition: {
-        urlFilter: '/api/stats/ads',
-        isUrlFilterCaseSensitive: false,
-        requestDomains: ['youtube.com', 'youtube-nocookie.com'],
-      },
-      _meta: meta('||youtube.com/api/stats/ads (YouTube Ads)'),
-    },
-    {
-      id: id++,
-      priority: 15,
-      action: { type: 'block' },
-      condition: {
-        urlFilter: '/ptracking',
-        isUrlFilterCaseSensitive: false,
-        requestDomains: ['youtube.com', 'youtube-nocookie.com'],
-      },
-      _meta: meta('||youtube.com/ptracking (YouTube Ads)'),
-    },
-    {
-      id: id++,
-      priority: 15,
-      action: { type: 'block' },
-      condition: {
-        urlFilter: '/get_midroll_info',
-        isUrlFilterCaseSensitive: false,
-        requestDomains: ['youtube.com', 'youtube-nocookie.com'],
-      },
-      _meta: meta('||youtube.com/get_midroll_info (YouTube Ads)'),
-    },
-    {
-      id: id++,
-      priority: 15,
-      action: { type: 'block' },
-      condition: {
-        urlFilter: '/api/stats/qoe?*adcontext=',
-        isUrlFilterCaseSensitive: false,
-        requestDomains: ['youtube.com', 'youtube-nocookie.com'],
-      },
-      _meta: meta('||youtube.com/api/stats/qoe?*adcontext= (YouTube Ads)'),
-    },
-    {
-      id: id++,
-      priority: 15,
-      action: { type: 'block' },
-      condition: {
-        initiatorDomains: YOUTUBE_INITIATORS,
-        requestDomains: [
-          'googleads.g.doubleclick.net',
-          'pubads.g.doubleclick.net',
-          'pagead2.googlesyndication.com',
-          'tpc.googlesyndication.com',
-          'adservice.google.com',
-          '2mdn.net',
-        ],
-      },
-      _meta: meta('YouTube third-party ad hosts'),
-    },
+    allowYouTubePath('/api/stats/', '@@||youtube.com/api/stats/ (YouTube compatibility)'),
+    allowYouTubePath('/ptracking', '@@||youtube.com/ptracking (YouTube compatibility)'),
+    allowYouTubePath('/get_video', '@@||youtube.com/get_video (YouTube compatibility)'),
+    allowYouTubePath('/pcs/activeview', '@@||youtube.com/pcs/activeview (YouTube compatibility)'),
+    allowYouTubePath('/pagead/', '@@||youtube.com/pagead/ (YouTube compatibility)'),
+    allowYouTubePath(
+      '/youtubei/v1/player/ad_break',
+      '@@||youtube.com/youtubei/v1/player/ad_break (YouTube compatibility)'
+    ),
   ];
 }

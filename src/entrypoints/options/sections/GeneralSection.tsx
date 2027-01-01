@@ -108,7 +108,7 @@ export function GeneralSection({
 
         <SettingsRow
           title="YouTube ads"
-          description="Remove player and feed ads, and auto-skip video ads."
+          description="Hide feed, banner, and promoted ads without interrupting YouTube playback."
           control={
             <Switch
               checked={settings.youtubeAdsEnabled}

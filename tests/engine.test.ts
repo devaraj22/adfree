@@ -408,18 +408,26 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
     expect(matching.action).toBe('block');
   });
 
-  it('builds valid YouTube DNR rules toggled by youtubeAdsEnabled without blocking video playback', () => {
+  it('builds safe YouTube compatibility DNR allow rules that override static blocks without breaking playback', () => {
     const ytRules = buildYouTubeDnrRules(85001);
     expect(ytRules.length).toBeGreaterThanOrEqual(6);
     for (const rule of ytRules) {
       expect(validateDnrRule(rule)).toBeNull();
+      expect(rule.action.type).toBe('allow');
+      expect(rule.priority).toBe(30);
     }
 
     const adStatusRule = ytRules.find((r) =>
       r.condition.urlFilter?.includes('instream/ad_status.js')
     );
-    expect(adStatusRule?.action.type).toBe('redirect');
-    expect(adStatusRule?.action.redirect?.extensionPath).toBe('/redirects/ad_status.js');
+    expect(adStatusRule?.action.type).toBe('allow');
+
+    const staticBlock: DnrRule = {
+      id: 1,
+      priority: 1,
+      action: { type: 'block' },
+      condition: { urlFilter: '||youtube.com/pagead/', isUrlFilterCaseSensitive: false },
+    };
 
     const playbackCheck = evaluateNetworkRequest(
       {
@@ -427,7 +435,7 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
         initiator: 'https://www.youtube.com/watch?v=test',
         resourceType: 'media',
       },
-      ytRules,
+      [staticBlock, ...ytRules],
       true
     );
     expect(playbackCheck.action).toBe('allow');
@@ -438,10 +446,10 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
         initiator: 'https://www.youtube.com/watch?v=test',
         resourceType: 'xmlhttprequest',
       },
-      ytRules,
+      [staticBlock, ...ytRules],
       true
     );
-    expect(pageadCheck.action).toBe('block');
+    expect(pageadCheck.action).toBe('allow');
 
     const enabledState = compileFromSettings(createDefaultSettings());
     expect(
@@ -605,7 +613,7 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
     expect(classifyMatchedRule('privacy_core_static', 12)).toBe('trackers');
     expect(classifyMatchedRule('peter_lowe_static', 1)).toBe('trackers');
     expect(classifyMatchedRule('annoyances_core_static', 5)).toBe('other');
-    expect(classifyMatchedRule('_dynamic', 85002)).toBe('youtube');
+    expect(classifyMatchedRule('_dynamic', 85002)).toBeNull(); // YouTube compatibility allow rules excluded
     expect(classifyMatchedRule('_dynamic', 50010)).toBe('other');
     expect(classifyMatchedRule('_dynamic', 90001)).toBeNull(); // Allowlist rule excluded
 
@@ -618,20 +626,20 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
       [
         { ruleId: 10, rulesetId: 'ads_core_static', tabId: 1, timeStamp: ts },
         { ruleId: 10, rulesetId: 'ads_core_static', tabId: 1, timeStamp: ts }, // duplicate
-        { ruleId: 85002, rulesetId: '_dynamic', tabId: 1, timeStamp: ts + 50 },
+        { ruleId: 85002, rulesetId: '_dynamic', tabId: 1, timeStamp: ts + 50 }, // YouTube allow ignored
         { ruleId: 90001, rulesetId: '_dynamic', tabId: 1, timeStamp: ts + 60 }, // allowlist ignored
         { ruleId: 1, rulesetId: 'privacy_core_static', tabId: 1, timeStamp: oldDay.getTime() }, // out of 7-day window
       ],
       now
     );
 
-    expect(first.added).toBe(2);
+    expect(first.added).toBe(1);
     expect(first.store.days[toLocalDateKey(oldDay)]).toBeUndefined();
 
     const summaryAll = summarizeStatsWindow(first.store, 'all', now);
     expect(summaryAll.points).toHaveLength(7);
-    expect(summaryAll.totals).toEqual({ ads: 1, trackers: 0, youtube: 1, other: 0 });
-    expect(summaryAll.grandTotal).toBe(2);
+    expect(summaryAll.totals).toEqual({ ads: 1, trackers: 0, youtube: 0, other: 0 });
+    expect(summaryAll.grandTotal).toBe(1);
 
     const summaryAds = summarizeStatsWindow(first.store, 'ads', now);
     expect(summaryAds.grandTotal).toBe(1);
