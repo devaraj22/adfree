@@ -696,7 +696,7 @@ async function main() {
       }
     });
 
-    await runTest('Options UI: Custom rules block network, hide selectors, and keep outer wrapper visible', async () => {
+    await runTest('Options UI: Blocked Elements lists rules and custom rules block network & hide selectors', async () => {
       const optTab = await cdp.openTab(`chrome-extension://${extensionId}/options.html`);
       extensionSessions.add(optTab.sessionId);
       try {
@@ -707,31 +707,40 @@ async function main() {
         );
         assert.equal(heading, 'AdFree');
 
-        // Navigate to Custom Rules
-        await cdp.evalIn(
+        // Confirm Custom Rules tab is hidden while SHOW_CUSTOM_RULES is false
+        const hasCustomRulesTab = await cdp.evalIn(
           optTab.sessionId,
-          `Array.from(document.querySelectorAll('nav button')).find(b => b.textContent?.trim() === 'Custom Rules')?.click()`
+          `Array.from(document.querySelectorAll('nav button')).some(b => b.textContent?.trim() === 'Custom Rules')`
         );
-        await waitForCondition(
-          () => cdp.evalIn(optTab.sessionId, `Boolean(document.querySelector('textarea'))`),
-          'custom rules textarea'
-        );
+        assert.equal(hasCustomRulesTab, false, 'Custom Rules tab should be hidden');
 
+        // Save custom rules directly via extension storage to keep engine coverage intact
         const customRules = [
           '||custom-blocked.example.test^',
           '127.0.0.1##.custom-ad-slot',
           '127.0.0.1#?#div:-abp-contains(Sponsored Promo)',
-          'example.com##:style(color: red)',
         ].join('\n');
-        await setReactValue(cdp, optTab.sessionId, 'textarea', customRules);
-
-        // Verify unsupported warning appears for :style()
-        const warnText = await cdp.evalIn(optTab.sessionId, `document.body.innerText`);
-        assert.match(warnText, /1 unsupported/i);
-
         await cdp.evalIn(
           optTab.sessionId,
-          `Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Save rules')?.click()`
+          `chrome.storage.local.get('adfree_settings_v1').then((res) =>
+            chrome.storage.local.set({
+              adfree_settings_v1: { ...(res.adfree_settings_v1 || {}), customRulesRaw: ${JSON.stringify(customRules)} },
+            })
+          )`
+        );
+
+        // Navigate to Blocked Elements and verify the rule renders grouped under 127.0.0.1
+        await cdp.evalIn(
+          optTab.sessionId,
+          `Array.from(document.querySelectorAll('nav button')).find(b => b.textContent?.includes('Blocked Elements'))?.click()`
+        );
+        await waitForCondition(
+          () =>
+            cdp.evalIn(
+              optTab.sessionId,
+              `document.body.innerText.includes('127.0.0.1') && document.body.innerText.includes('.custom-ad-slot')`
+            ),
+          'Blocked Elements page displays saved rule'
         );
 
         await waitForCondition(async () => {

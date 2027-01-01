@@ -14,6 +14,14 @@ import {
   validateDnrRule,
 } from '../src/core/compiler/dnr-compiler';
 import { buildYouTubeDnrRules } from '../src/core/youtube-rules';
+import {
+  buildHiddenRuleLine,
+  clearAllHiddenRules,
+  groupHiddenEntriesByDomain,
+  parseHiddenEntries,
+  removeHiddenRuleLine,
+  replaceHiddenRuleSelector,
+} from '../src/core/custom-cosmetic';
 import { evaluateNetworkRequest, getRootDomain } from '../src/core/evaluator/request-evaluator';
 import { isValidDnrDomain, parseFilterList } from '../src/core/parser/abp-parser';
 import { AtomicRuleManager } from '../src/core/rules/rule-manager';
@@ -697,5 +705,58 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
         });
       }
     }
+  });
+
+  it('parses, groups, edits, adds, removes, and clears custom hidden element rules without touching network rules', () => {
+    const raw = [
+      '! comment',
+      '||ads.example.net^',
+      'news.com##.banner-a',
+      'blog.org##.promo-box',
+      'news.com#?#div:-abp-contains(Sponsored)',
+      'news.com#@#.keep-exception',
+      '##.global-junk',
+    ].join('\n');
+
+    const entries = parseHiddenEntries(raw);
+    expect(entries).toHaveLength(4);
+    expect(entries.map((e) => e.domainLabel)).toEqual([
+      'news.com',
+      'blog.org',
+      'news.com',
+      'All sites',
+    ]);
+
+    const grouped = groupHiddenEntriesByDomain(entries);
+    expect(grouped.map((g) => `${g.domainLabel}:${g.items.length}`)).toEqual([
+      'blog.org:1',
+      'news.com:2',
+      'All sites:1',
+    ]);
+
+    const edited = replaceHiddenRuleSelector(raw, 2, '.banner-b');
+    expect(edited.ok).toBe(true);
+    if (edited.ok) {
+      expect(edited.nextRaw).toContain('news.com##.banner-b');
+      expect(edited.nextRaw).toContain('||ads.example.net^');
+    }
+    expect(replaceHiddenRuleSelector(raw, 2, '.bad { color: red }').ok).toBe(false);
+
+    const removed = removeHiddenRuleLine(raw, 3);
+    expect(removed).not.toContain('blog.org##.promo-box');
+    expect(removed).toContain('news.com##.banner-a');
+
+    const cleared = clearAllHiddenRules(raw);
+    expect(cleared).toContain('||ads.example.net^');
+    expect(cleared).toContain('news.com#@#.keep-exception');
+    expect(cleared).not.toContain('news.com##.banner-a');
+    expect(cleared).not.toContain('##.global-junk');
+
+    expect(buildHiddenRuleLine('https://www.Example.COM/page', '.ad-card')).toEqual({
+      ok: true,
+      ruleLine: 'example.com##.ad-card',
+    });
+    expect(buildHiddenRuleLine('*.bad.com', '.ad-card').ok).toBe(false);
+    expect(buildHiddenRuleLine('site.com', '</style><script>').ok).toBe(false);
   });
 });

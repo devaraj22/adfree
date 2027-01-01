@@ -108,6 +108,16 @@ async function updateToolbarBadge(
   }
 
   if (browser?.action) {
+    if (browser.action.setIcon) {
+      const prefix = protectionEnabled ? 'icon/' : 'icon/paused-';
+      await browser.action.setIcon({
+        path: {
+          16: `${prefix}16.png`,
+          32: `${prefix}32.png`,
+          48: `${prefix}48.png`,
+        },
+      }).catch(() => {});
+    }
     await browser.action.setBadgeText({
       text: protectionEnabled ? '' : 'OFF',
     });
@@ -254,6 +264,38 @@ async function appendCustomCosmeticRule(
   return { ok: true, ...(duplicate ? { error: 'Rule already exists.' } : {}) };
 }
 
+async function removeCustomCosmeticRule(
+  hostname: string,
+  selector: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanHost = normalizeDomainInput(hostname);
+  const cleanSelector = selector.trim();
+  if (!cleanHost || !cleanSelector) {
+    return { ok: false, error: 'Invalid rule target.' };
+  }
+  const ruleLine = `${cleanHost}##${cleanSelector}`;
+  let removed = false;
+
+  await updateSettings((current) => {
+    const lines = current.customRulesRaw.split(/\r?\n/);
+    const nextLines = lines.filter((line) => {
+      if (line.trim() === ruleLine && !removed) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+    if (!removed) return current;
+    return {
+      ...current,
+      customRulesRaw: nextLines.join('\n').replace(/\n{3,}/g, '\n\n'),
+      lastSyncedAt: new Date().toISOString(),
+    };
+  });
+
+  return { ok: removed };
+}
+
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || typeof message !== 'object') {
@@ -285,6 +327,16 @@ export default defineBackground(() => {
       void appendCustomCosmeticRule(hostname, selector)
         .then((res) => sendResponse(res))
         .catch(() => sendResponse({ ok: false, error: 'Failed to save rule.' }));
+      return true;
+    }
+
+    if (msg.type === 'ADFREE_REMOVE_CUSTOM_RULE') {
+      // Strictly derive hostname from sender.url so a frame cannot remove rules for another site
+      const hostname = resolveSenderHostname(sender, undefined);
+      const selector = typeof msg.selector === 'string' ? msg.selector : '';
+      void removeCustomCosmeticRule(hostname, selector)
+        .then((res) => sendResponse(res))
+        .catch(() => sendResponse({ ok: false, error: 'Failed to undo rule.' }));
       return true;
     }
 

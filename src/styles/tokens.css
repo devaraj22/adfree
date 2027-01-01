@@ -1,71 +1,152 @@
 @import "tailwindcss";
 
+/* Color palette and typography matched to https://devaraj.vercel.app/ */
 :root {
-  --bg-canvas: #fafafa;
+  --accent: #ff6b00;
+  --accent-hover: #e65f00;
+  --accent-soft: #fff2e8;
+  --accent-tint: #fff7f0;
+  --accent-ink: #4a2816;
+  --bg-canvas: #ffffff;
   --bg-surface: #ffffff;
-  --bg-subtle: #f4f4f5;
-  --bg-hover: #ececef;
-  --border-subtle: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --text-primary: #111113;
-  --text-secondary: #52525b;
-  --text-muted: #63636c;
-  --ink-solid: #18181b;
-  --ink-solid-hover: #27272a;
+  --bg-card: #fcfcfb;
+  --bg-card-hover: #fff7f0;
+  --bg-subtle: #f7f5f2;
+  --bg-hover: #f1eee9;
+  --border-subtle: #e7e4e0;
+  --border-strong: #d5d0ca;
+  --border-accent: rgba(255, 107, 0, 0.45);
+  --text-primary: #11100f;
+  --text-secondary: #5c5955;
+  --text-muted: #73706c;
+  --ink-solid: #ff6b00;
+  --ink-solid-hover: #e65f00;
   --ink-solid-text: #ffffff;
-  --focus-ring: #2563eb;
-  --link-color: #3f3f46;
+  --focus-ring: #ff6b00;
+  --link-color: #4a2816;
   --status-ok: #15803d;
   --status-ok-bg: #f0fdf4;
   --status-warn: #b45309;
-  --status-warn-bg: #fffbeb;
+  --status-warn-bg: #fff7f0;
   --status-danger: #b91c1c;
   --status-danger-bg: #fef2f2;
-  --switch-off: #d4d4d8;
+  --switch-off: #e5e7eb;
   --switch-knob: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-canvas: #0d0e10;
-    --bg-surface: #141518;
-    --bg-subtle: #1b1c20;
-    --bg-hover: #23252b;
-    --border-subtle: #25272d;
-    --border-strong: #363942;
-    --text-primary: #f4f4f5;
-    --text-secondary: #a1a1aa;
-    --text-muted: #8b8d98;
-    --ink-solid: #f4f4f5;
-    --ink-solid-hover: #e4e4e7;
-    --ink-solid-text: #111113;
-    --focus-ring: #60a5fa;
-    --link-color: #d4d4d8;
-    --status-ok: #4ade80;
-    --status-ok-bg: #122117;
-    --status-warn: #fbbf24;
-    --status-warn-bg: #231d10;
-    --status-danger: #f87171;
-    --status-danger-bg: #251517;
-    --switch-off: #343741;
-    --switch-knob: #111113;
-  }
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  letter-spacing: -0.015em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   margin: 0;
+  overflow-x: clip;
+}
+
+.af-page-bg {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 14% 0%, rgba(255, 107, 0, 0.07), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 92% 100%, rgba(255, 107, 0, 0.05), transparent 65%);
+}
+
+.af-bg-watermark {
+  position: fixed;
+  right: clamp(12px, 2vw, 32px);
+  bottom: clamp(8px, 2vh, 24px);
+  width: clamp(170px, 22vw, 340px);
+  opacity: 0.07;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  filter: grayscale(12%);
+}
+
+@media (max-width: 768px) {
+  .af-bg-watermark {
+    width: 150px;
+    opacity: 0.045;
+  }
+}
+
+.af-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 160ms ease;
+}
+
+.af-hero-banner {
+  background-color: var(--bg-card);
+  background-image:
+    radial-gradient(ellipse 50% 90% at 12% 55%, rgba(21, 128, 61, 0.08), transparent 72%),
+    radial-gradient(ellipse 45% 80% at 96% 10%, rgba(255, 107, 0, 0.07), transparent 70%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+}
+
+.af-card-interactive:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--border-accent);
+  box-shadow: 0 6px 20px rgba(17, 16, 15, 0.05);
+  transform: translateY(-1px);
+}
+
+.af-nav-pill {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.af-nav-tab-active {
+  background-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(255, 107, 0, 0.28);
+}
+
+.af-switch-on {
+  background-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.14);
+}
+
+.af-badge-blue,
+.af-badge-violet,
+.af-badge-rose,
+.af-badge-amber,
+.af-badge-emerald,
+.af-badge-slate {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(255, 107, 0, 0.18);
+}
+
+.af-badge-slate {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.af-badge-rose {
+  background-color: #fff2e8;
+  color: #d94e00;
+}
+
+.af-badge-emerald {
+  background-color: #f0fdf4;
+  color: #15803d;
+  border-color: rgba(21, 128, 61, 0.18);
 }
 
 code,
 pre,
 .font-mono {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 :where(button, a, input, select, textarea):focus-visible {
@@ -77,7 +158,7 @@ pre,
   background-color: var(--bg-surface);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
-  transition: border-color 120ms ease;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .af-input::placeholder {
@@ -87,6 +168,7 @@ pre,
 .af-input:focus-visible {
   outline-offset: -1px;
   border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px rgba(255, 107, 0, 0.14);
 }
 
 .af-input[aria-invalid="true"] {
@@ -94,23 +176,26 @@ pre,
 }
 
 .af-btn-primary {
-  background-color: var(--ink-solid);
+  background-color: var(--accent);
   color: var(--ink-solid-text);
   border: 1px solid transparent;
+  box-shadow: 0 2px 10px rgba(255, 107, 0, 0.24);
 }
 
 .af-btn-primary:hover:not(:disabled) {
-  background-color: var(--ink-solid-hover);
+  background-color: var(--accent-hover);
 }
 
 .af-btn-secondary {
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-subtle);
   color: var(--text-primary);
 }
 
 .af-btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-hover);
+  background-color: var(--accent-tint);
+  border-color: var(--border-accent);
+  color: var(--accent-ink);
 }
 
 .af-btn-ghost {
@@ -140,7 +225,7 @@ pre,
 }
 
 .af-link:hover {
-  color: var(--text-primary);
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -149,7 +234,7 @@ pre,
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  height: 4px;
+  height: 5px;
   border: none;
   border-radius: 999px;
   overflow: hidden;
@@ -162,14 +247,83 @@ pre,
 }
 
 .af-meter::-webkit-progress-value {
-  background-color: var(--ink-solid);
+  background-color: var(--accent);
   border-radius: 999px;
 }
 
 .af-meter::-moz-progress-bar {
-  background-color: var(--ink-solid);
+  background-color: var(--accent);
   border-radius: 999px;
 }
+
+@keyframes afFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes afFadeInFast {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes afFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes afStatusPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.32);
+  }
+  60% {
+    box-shadow: 0 0 0 5px rgba(21, 128, 61, 0);
+  }
+}
+
+.af-animate-enter {
+  animation: afFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.af-animate-enter-fast {
+  animation: afFadeInFast 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.af-mascot-float {
+  animation: afFloat 5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.af-status-pulse {
+  animation: afStatusPulse 2.6s ease-out infinite;
+}
+
+.af-stagger > * {
+  animation: afFadeUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.af-stagger > *:nth-child(2) { animation-delay: 30ms; }
+.af-stagger > *:nth-child(3) { animation-delay: 60ms; }
+.af-stagger > *:nth-child(4) { animation-delay: 90ms; }
+.af-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.af-stagger > *:nth-child(6) { animation-delay: 150ms; }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -177,5 +331,7 @@ pre,
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
   }
 }

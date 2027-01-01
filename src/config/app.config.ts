@@ -51,6 +51,19 @@ export const APP_LINKS = {
   reportIssue: 'https://github.com/devaraj22/adfree/issues/new',
 } as const;
 
+export const FEEDBACK_CONFIG = {
+  /**
+   * Public HTTPS form endpoint for the in-extension "Send Report" button.
+   * Examples:
+   * - Formspree: "https://formspree.io/f/YOUR_FORM_ID"
+   * - Web3Forms: "https://api.web3forms.com/submit" (also set web3formsAccessKey)
+   * Leave empty to disable outbound sending until configured.
+   */
+  endpoint: '',
+  /** Public Web3Forms access key (leave empty when using Formspree or a custom endpoint). */
+  web3formsAccessKey: '',
+} as const;
+
 export const SUBSCRIPTION_CATALOG: Subscription[] = (
   subscriptionsJson as SubscriptionConfigItem[]
 ).map((item) => ({

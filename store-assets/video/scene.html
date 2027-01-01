@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AdFree Promo Video Scene</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; font-style: normal; src: url("/fonts/inter-400.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Inter"; font-weight: 500; font-style: normal; src: url("/fonts/inter-500.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Inter"; font-weight: 600; font-style: normal; src: url("/fonts/inter-600.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Inter"; font-weight: 700; font-style: normal; src: url("/fonts/inter-700.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Inter"; font-weight: 800; font-style: normal; src: url("/fonts/inter-800.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "Inter"; font-weight: 900; font-style: normal; src: url("/fonts/inter-900.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: normal; src: url("/fonts/mono-400.woff2") format("woff2"); font-display: block; }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 500; font-style: normal; src: url("/fonts/mono-500.woff2") format("woff2"); font-display: block; }
+
+  :root {
+    --hook-bg: #0f172a;
+    --main-bg: #ffffff;
+    --soft-bg: #f8fafc;
+    --chrome-dark: #111827;
+    --accent: #ff6b00;
+    --accent-hover: #e65f00;
+    --accent-soft: #fff2e8;
+    --accent-ink: #4a2816;
+    --fg: #11100f;
+    --fg-2: #5c5955;
+    --fg-muted: #73706c;
+    --line: #e7e4e0;
+    --bad-coral: #fee2e2;
+    --bad-coral-line: #fca5a5;
+    --bad-yellow: #fef3c7;
+    --bad-yellow-line: #fcd34d;
+    --bad-blue: #dbeafe;
+    --bad-blue-line: #93c5fd;
+    --tracker-red: #ef4444;
+    --good-mint: #dcfce7;
+    --good-green: #15803d;
+    --good-line: #86efac;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px; height: 1080px; overflow: hidden;
+    font-family: "Inter", system-ui, sans-serif;
+    background: var(--hook-bg);
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.02em;
+  }
+
+  #stage {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: #fff;
+  }
+
+  .scene {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    will-change: opacity, transform;
+  }
+
+  .accent { color: var(--accent); }
+  .mono { font-family: "JetBrains Mono", monospace; }
+
+  /* Subtle Radar Rings + Floating Sparkles on Main White Canvas */
+  #white-backdrop {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 15% 0%, rgba(255, 107, 0, 0.065), transparent 65%),
+      radial-gradient(ellipse 50% 45% at 90% 100%, rgba(21, 128, 61, 0.055), transparent 65%),
+      #ffffff;
+    overflow: hidden;
+  }
+
+  .radar-ring {
+    position: absolute; left: 50%; top: 50%;
+    border-radius: 999px;
+    border: 1.5px solid rgba(15, 23, 42, 0.048);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .sparkle {
+    position: absolute; pointer-events: none;
+    color: var(--accent); opacity: 0.45;
+  }
+
+  /* Shared Typography */
+  .headline-xl {
+    font-size: 96px; font-weight: 900; line-height: 1.02; letter-spacing: -0.042em;
+    color: var(--hook-bg);
+  }
+  .headline-lg {
+    font-size: 76px; font-weight: 900; line-height: 1.05; letter-spacing: -0.038em;
+    color: var(--hook-bg);
+  }
+  .micro-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 17px; font-weight: 500; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--fg-muted);
+  }
+  .subcopy {
+    font-size: 28px; font-weight: 500; line-height: 1.4; color: var(--fg-2);
+    letter-spacing: -0.015em;
+  }
+
+  /* Scene 1: Dark Hook */
+  #scene-1 { background: #0f172a; }
+  .s1-glow {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 55% 45% at 50% 48%, rgba(239, 68, 68, 0.13), transparent 70%),
+      radial-gradient(ellipse 40% 35% at 15% 85%, rgba(255, 107, 0, 0.12), transparent 65%);
+  }
+  .wire-browser {
+    position: absolute; width: 1320px; height: 740px; border-radius: 26px;
+    border: 2px solid rgba(255,255,255,0.14);
+    background: rgba(15, 23, 42, 0.72);
+    box-shadow: 0 36px 90px rgba(0,0,0,0.45);
+    overflow: hidden;
+  }
+  .wire-bar {
+    height: 58px; border-bottom: 1.5px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; padding: 0 24px; gap: 10px;
+    background: rgba(255,255,255,0.04);
+  }
+  .dot { width: 14px; height: 14px; border-radius: 999px; }
+  .wire-line { height: 16px; border-radius: 99px; background: rgba(255,255,255,0.08); }
+  .bad-popup {
+    position: absolute; border-radius: 18px; border: 3px solid #1e293b;
+    padding: 20px 24px; font-weight: 800; color: #0f172a;
+    box-shadow: 0 24px 50px rgba(0,0,0,0.38);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .bad-x {
+    position: absolute; top: 12px; right: 14px; width: 26px; height: 26px;
+    border-radius: 999px; background: rgba(15,23,42,0.15);
+    display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900;
+  }
+  .tracker-eye {
+    position: absolute; width: 58px; height: 58px; border-radius: 999px;
+    background: #fee2e2; border: 3px solid #ef4444;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 28px rgba(239, 68, 68, 0.45);
+  }
+
+  /* Scene 2: Reveal Wipe Overlay */
+  #reveal-circle {
+    position: absolute; left: 50%; top: 50%; width: 100px; height: 100px;
+    border-radius: 999px; background: #fff;
+    transform: translate(-50%, -50%) scale(0);
+    pointer-events: none; z-index: 5;
+  }
+
+  /* Scene 3: 3-Card Grid */
+  .grid-card {
+    width: 520px; height: 610px; border-radius: 26px;
+    background: #fcfcfb; border: 2px solid var(--line);
+    box-shadow: 0 24px 60px -18px rgba(15, 23, 42, 0.12);
+    padding: 36px; display: flex; flex-direction: column; gap: 14px;
+    position: relative; overflow: hidden;
+  }
+  .card-stage {
+    flex: 1; margin-top: 12px; border-radius: 20px;
+    background: #f8fafc; border: 1.5px solid #e2e8f0;
+    position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Scene 4: Video Player */
+  .video-shell {
+    width: 1120px; height: 630px; border-radius: 28px;
+    background: #0f172a; position: relative; overflow: hidden;
+    box-shadow: 0 40px 90px -20px rgba(15, 23, 42, 0.35);
+    border: 2px solid #1e293b;
+  }
+  .good-pill {
+    display: inline-flex; align-items: center; gap: 12px;
+    padding: 16px 30px; border-radius: 999px;
+    background: var(--good-mint); border: 2px solid var(--good-line);
+    color: var(--good-green); font-size: 28px; font-weight: 800;
+    box-shadow: 0 18px 40px -10px rgba(21, 128, 61, 0.25);
+  }
+
+  /* Scene 6: Before/After Wipe */
+  .ba-window {
+    position: relative; width: 1420px; height: 740px; border-radius: 26px;
+    overflow: hidden; border: 2px solid var(--line);
+    box-shadow: 0 36px 85px -20px rgba(15, 23, 42, 0.18);
+    background: #fff;
+  }
+  .ba-layer { position: absolute; inset: 0; }
+  .ba-chrome {
+    height: 62px; border-bottom: 1.5px solid var(--line);
+    display: flex; align-items: center; padding: 0 26px; gap: 10px;
+    background: #f8fafc;
+  }
+
+  /* Scene 8: Toolbar Demo */
+  .chrome-top {
+    width: 1180px; height: 84px; border-radius: 20px 20px 0 0;
+    background: #111827; border: 2px solid #1f2937; border-bottom: none;
+    display: flex; align-items: center; padding: 0 26px; gap: 18px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  }
+  .toolbar-url {
+    flex: 1; height: 48px; border-radius: 999px; background: #1f2937;
+    display: flex; align-items: center; padding: 0 20px; gap: 12px;
+    color: #cbd5e1; font-size: 19px; font-family: "JetBrains Mono", monospace;
+  }
+  .toolbar-ext-btn {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.16);
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .adfree-popup {
+    position: absolute; top: 96px; right: 20px; width: 410px;
+    border-radius: 22px; background: #fcfcfb; border: 2px solid var(--line);
+    box-shadow: 0 36px 80px -15px rgba(15, 23, 42, 0.28);
+    overflow: hidden; transform-origin: top right;
+  }
+  .ui-switch {
+    width: 62px; height: 34px; border-radius: 999px;
+    position: relative; border: 2px solid transparent; flex-shrink: 0;
+  }
+  .ui-switch-knob {
+    position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+    border-radius: 999px; background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+
+  /* Scene 9: URL Bar */
+  .hero-url-bar {
+    width: 1260px; height: 126px; border-radius: 999px;
+    background: #fff; border: 3px solid var(--line);
+    display: flex; align-items: center; padding: 0 42px; gap: 26px;
+    box-shadow: 0 28px 70px -16px rgba(15, 23, 42, 0.14);
+  }
+
+  /* Scene 10: CTA */
+  .cta-btn {
+    position: relative; overflow: hidden;
+    display: inline-flex; align-items: center; justify-content: center; gap: 16px;
+    padding: 28px 58px; border-radius: 999px;
+    background: var(--accent); color: #fff;
+    font-size: 34px; font-weight: 800; letter-spacing: -0.02em;
+    box-shadow: 0 22px 54px -12px rgba(255, 107, 0, 0.48);
+  }
+  .cta-shimmer {
+    position: absolute; top: -40%; bottom: -40%; width: 120px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.42), transparent);
+    transform: rotate(22deg);
+  }
+
+  /* Vector cursor */
+  .cursor-svg {
+    position: absolute; width: 46px; height: 46px; z-index: 40;
+    filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.28));
+    pointer-events: none; transform-origin: 8px 6px;
+  }
+  .click-ripple {
+    position: absolute; width: 90px; height: 90px; border-radius: 999px;
+    border: 4px solid var(--accent); pointer-events: none;
+    transform: translate(-50%, -50%) scale(0); opacity: 0;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- Shared White Backdrop -->
+  <div id="white-backdrop">
+    <div class="radar-ring" style="width: 560px; height: 560px;"></div>
+    <div class="radar-ring" style="width: 940px; height: 940px;"></div>
+    <div class="radar-ring" style="width: 1360px; height: 1360px;"></div>
+    <div class="radar-ring" style="width: 1780px; height: 1780px;"></div>
+    <svg class="sparkle" data-sx="180" data-sy="160" data-phase="0" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z"/></svg>
+    <svg class="sparkle" data-sx="1700" data-sy="210" data-phase="1.4" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z"/></svg>
+    <svg class="sparkle" data-sx="260" data-sy="880" data-phase="2.5" width="20" height="20" viewBox="0 0 24 24" fill="#15803d"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z"/></svg>
+    <svg class="sparkle" data-sx="1620" data-sy="840" data-phase="3.6" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z"/></svg>
+    <svg class="sparkle" data-sx="1380" data-sy="140" data-phase="4.4" width="16" height="16" viewBox="0 0 24 24" fill="#15803d"><path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z"/></svg>
+  </div>
+
+  <!-- SCENE 1: THE HOOK (0:00 - 0:03) -->
+  <section id="scene-1" class="scene">
+    <div class="s1-glow"></div>
+    <div class="wire-browser" id="s1-browser">
+      <div class="wire-bar">
+        <span class="dot" style="background:#ef4444;"></span>
+        <span class="dot" style="background:#f59e0b;"></span>
+        <span class="dot" style="background:#22c55e;"></span>
+        <div class="wire-line" style="width: 480px; margin-left: 18px;"></div>
+      </div>
+      <div style="padding: 48px 60px; display: flex; flex-direction: column; gap: 22px;">
+        <div class="wire-line" style="width: 42%; height: 34px; background: rgba(255,255,255,0.12);"></div>
+        <div class="wire-line" style="width: 82%;"></div>
+        <div class="wire-line" style="width: 74%;"></div>
+        <div class="wire-line" style="width: 88%;"></div>
+        <div style="display:flex; gap: 24px; margin-top: 26px;">
+          <div style="flex:1; height: 220px; border-radius: 18px; border: 2px dashed rgba(255,255,255,0.14);"></div>
+          <div style="flex:1; height: 220px; border-radius: 18px; border: 2px dashed rgba(255,255,255,0.14);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clutter Pop-ups -->
+    <div id="s1-pop-1" class="bad-popup" style="width:320px; background:var(--bad-coral); border-color:var(--bad-coral-line); left:160px; top:140px;">
+      <span class="bad-x">×</span>
+      <span style="font-size:13px; letter-spacing:.08em; opacity:.7;">SPONSORED</span>
+      <span style="font-size:26px;">WIN A PRIZE!</span>
+      <div style="height:38px; border-radius:10px; background:#ef4444; color:#fff; display:flex; align-items:center; justify-content:center; font-size:16px;">CLAIM NOW</div>
+    </div>
+    <div id="s1-pop-2" class="bad-popup" style="width:340px; background:var(--bad-yellow); border-color:var(--bad-yellow-line); right:150px; top:130px;">
+      <span class="bad-x">×</span>
+      <span style="font-size:13px; letter-spacing:.08em; opacity:.7;">COOKIE WALL</span>
+      <span style="font-size:24px;">Accept 142 trackers?</span>
+      <div style="height:38px; border-radius:10px; background:#0f172a; color:#fff; display:flex; align-items:center; justify-content:center; font-size:16px;">ACCEPT ALL</div>
+    </div>
+    <div id="s1-pop-3" class="bad-popup" style="width:300px; background:var(--bad-blue); border-color:var(--bad-blue-line); left:210px; bottom:135px;">
+      <span class="bad-x">×</span>
+      <span style="font-size:13px; letter-spacing:.08em; opacity:.7;">ALERT</span>
+      <span style="font-size:24px;">Allow notifications?</span>
+    </div>
+    <div id="s1-pop-4" class="bad-popup" style="width:350px; background:var(--bad-coral); border-color:var(--bad-coral-line); right:180px; bottom:120px;">
+      <span class="bad-x">×</span>
+      <span style="font-size:13px; letter-spacing:.08em; opacity:.7;">POP-UP AD</span>
+      <span style="font-size:25px;">Subscribe for 90% OFF</span>
+    </div>
+    <div id="s1-pop-5" class="bad-popup" style="width:280px; background:var(--bad-yellow); border-color:var(--bad-yellow-line); left:790px; top:96px;">
+      <span class="bad-x">×</span>
+      <span style="font-size:22px;">Hot Deal Today!</span>
+    </div>
+
+    <!-- Blinking Tracker Eyes -->
+    <div id="s1-eye-1" class="tracker-eye" style="left:535px; top:250px;"></div>
+    <div id="s1-eye-2" class="tracker-eye" style="right:520px; top:290px;"></div>
+    <div id="s1-eye-3" class="tracker-eye" style="left:560px; bottom:240px;"></div>
+    <div id="s1-eye-4" class="tracker-eye" style="right:560px; bottom:265px;"></div>
+
+    <!-- Hook Headline -->
+    <div id="s1-title" style="position:relative; z-index:4; text-align:center; padding: 34px 56px; border-radius: 28px; background: rgba(15,23,42,0.82); backdrop-filter: blur(8px); border: 1.5px solid rgba(255,255,255,0.14); box-shadow: 0 30px 70px rgba(0,0,0,0.45);">
+      <div class="micro-label" style="color: #94a3b8; margin-bottom: 14px;">EVERY. SINGLE. TAB.</div>
+      <div class="headline-xl" style="color: #ffffff;">The web is <span class="accent">chaotic.</span></div>
+    </div>
+  </section>
+
+  <div id="reveal-circle"></div>
+
+  <!-- SCENE 2: BRAND REVEAL (0:03 - 0:07) -->
+  <section id="scene-2" class="scene" style="flex-direction: column; gap: 26px;">
+    <div id="s2-mascot-wrap" style="position: relative; width: 320px; height: 340px; display: flex; align-items: center; justify-content: center;">
+      <div id="s2-halo" style="position:absolute; width:300px; height:300px; border-radius:999px; background: radial-gradient(circle, rgba(255,107,0,0.16) 0%, rgba(21,128,61,0.12) 48%, transparent 72%);"></div>
+      <img id="s2-mascot" src="/assets/panda-shield.png" alt="AdFree mascot" style="width: 268px; height: auto; position: relative; z-index: 2; filter: drop-shadow(0 24px 36px rgba(15,23,42,0.14));" />
+    </div>
+    <div id="s2-copy" style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div class="micro-label" style="color: var(--accent); background: var(--accent-soft); padding: 8px 20px; border-radius: 999px; border: 1.5px solid rgba(255,107,0,0.28);">ADFREE · LOCAL-FIRST CHROME EXTENSION</div>
+      <div class="headline-xl">Your web. <span class="accent">Clean.</span></div>
+      <div class="subcopy">Lightweight ad &amp; tracker protection that stays right in your browser.</div>
+    </div>
+  </section>
+
+  <!-- SCENE 3: 3-CARD FEATURE GRID (0:07 - 0:13) -->
+  <section id="scene-3" class="scene" style="flex-direction: column; gap: 46px;">
+    <div id="s3-header" style="text-align: center;">
+      <div class="micro-label" style="margin-bottom: 10px;">WHAT ADFREE CLEARS</div>
+      <div class="headline-lg">Three annoyances. <span class="accent">Gone.</span></div>
+    </div>
+    <div style="display: flex; gap: 36px;">
+      <!-- Card 1 -->
+      <div id="s3-c1" class="grid-card">
+        <div class="micro-label" style="color: var(--accent);">01 / POP-UPS</div>
+        <div style="font-size: 38px; font-weight: 800; color: var(--fg);">Bounce out of sight</div>
+        <div style="font-size: 20px; color: var(--fg-2);">Known pop-unders and ad overlays blocked before they interrupt.</div>
+        <div class="card-stage">
+          <div style="width: 340px; height: 220px; border-radius: 16px; background: #fff; border: 1.5px solid #e2e8f0; padding: 20px; display:flex; flex-direction:column; gap:12px;">
+            <div style="height: 18px; width: 60%; border-radius: 99px; background: #e2e8f0;"></div>
+            <div style="height: 12px; width: 92%; border-radius: 99px; background: #f1f5f9;"></div>
+            <div style="height: 12px; width: 80%; border-radius: 99px; background: #f1f5f9;"></div>
+            <div style="height: 76px; border-radius: 12px; background: #dcfce7; border: 1.5px solid #86efac; display:flex; align-items:center; justify-content:center; color:#15803d; font-weight:700; font-size:18px; margin-top:auto;">✓ Clean Page</div>
+          </div>
+          <div id="s3-popup-bad" class="bad-popup" style="width:270px; background:var(--bad-coral); border-color:var(--bad-coral-line); padding:18px; font-size:20px;">
+            <span class="bad-x">×</span>
+            <span style="font-size:11px; opacity:.7;">SPONSORED</span>
+            <span>Special Offer!!</span>
+            <div style="height:30px; border-radius:8px; background:#ef4444; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center;">CLICK ME</div>
+          </div>
+        </div>
+      </div>
+      <!-- Card 2 -->
+      <div id="s3-c2" class="grid-card">
+        <div class="micro-label" style="color: var(--accent);">02 / BANNERS</div>
+        <div style="font-size: 38px; font-weight: 800; color: var(--fg);">Quiet cookie notices</div>
+        <div style="font-size: 20px; color: var(--fg-2);">Optional annoyance list hides consent walls and newsletter modals.</div>
+        <div class="card-stage">
+          <div style="width: 340px; height: 220px; border-radius: 16px; background: #fff; border: 1.5px solid #e2e8f0; padding: 20px; display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden;">
+            <div style="height: 18px; width: 55%; border-radius: 99px; background: #cbd5e1;"></div>
+            <div style="height: 12px; width: 90%; border-radius: 99px; background: #f1f5f9;"></div>
+            <div style="height: 12px; width: 85%; border-radius: 99px; background: #f1f5f9;"></div>
+            <div style="height: 12px; width: 72%; border-radius: 99px; background: #f1f5f9;"></div>
+            <div id="s3-cookie-ok" style="margin-top:auto; align-self:flex-start; padding:8px 18px; border-radius:999px; background:var(--good-mint); border:1.5px solid var(--good-line); color:var(--good-green); font-size:16px; font-weight:700;">Back to reading.</div>
+            <div id="s3-cookie-bad" style="position:absolute; left:12px; right:12px; bottom:12px; height:94px; border-radius:14px; background:var(--bad-yellow); border:2.5px solid var(--bad-yellow-line); padding:14px 16px; display:flex; flex-direction:column; justify-content:space-between; font-weight:700; font-size:16px; color:#0f172a;">
+              <span>We use 94 cookies &amp; partners</span>
+              <div style="height:26px; width:120px; border-radius:7px; background:#0f172a; color:#fff; font-size:12px; display:flex; align-items:center; justify-content:center;">Accept All</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Card 3 -->
+      <div id="s3-c3" class="grid-card">
+        <div class="micro-label" style="color: var(--accent);">03 / TRACKERS</div>
+        <div style="font-size: 38px; font-weight: 800; color: var(--fg);">Pick &amp; clear clutter</div>
+        <div style="font-size: 20px; color: var(--fg-2);">EasyPrivacy blocks beacons, plus Element Picker hides leftovers.</div>
+        <div class="card-stage">
+          <div style="display:flex; gap: 22px; align-items:center; position:relative;">
+            <div id="s3-eye-a" class="tracker-eye" style="position:relative; width:82px; height:82px;"></div>
+            <div id="s3-eye-b" class="tracker-eye" style="position:relative; width:82px; height:82px;"></div>
+            <div id="s3-eye-c" class="tracker-eye" style="position:relative; width:82px; height:82px;"></div>
+          </div>
+          <div id="s3-blocked-pill" style="position:absolute; padding:12px 24px; border-radius:999px; background:var(--good-mint); border:2px solid var(--good-line); color:var(--good-green); font-size:20px; font-weight:800;">0 trackers active</div>
+          <svg id="s3-cursor" class="cursor-svg" viewBox="0 0 24 24" fill="#0f172a" stroke="#fff" stroke-width="1.6"><path d="M4 2L20 11L12.5 13L10 21Z"/></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4: USE CASE 1 — VIDEO STREAMING (0:13 - 0:17) -->
+  <section id="scene-4" class="scene" style="flex-direction: column; gap: 38px;">
+    <div id="s4-header" style="text-align:center;">
+      <div class="micro-label" style="margin-bottom: 10px;">USE CASE 01 · SAFE VIDEO MODE</div>
+      <div class="headline-lg"><span class="accent">Video on.</span> Clutter off.</div>
+    </div>
+    <div style="position: relative;">
+      <div id="s4-player" class="video-shell">
+        <!-- Subtle ambient glow inside player -->
+        <div style="position:absolute; inset:0; background:radial-gradient(ellipse 65% 60% at 50% 45%, rgba(255,107,0,0.16), transparent 65%);"></div>
+        <!-- Center Play Circle -->
+        <div id="s4-play" style="position:absolute; left:50%; top:47%; transform:translate(-50%,-50%); width:128px; height:128px; border-radius:999px; background:rgba(255,255,255,0.14); border:2.5px solid rgba(255,255,255,0.45); display:flex; align-items:center; justify-content:center; backdrop-filter: blur(8px);">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:6px;"><path d="M6 4l15 8-15 8z"/></svg>
+        </div>
+        <!-- Video Progress Bar -->
+        <div style="position:absolute; left:40px; right:40px; bottom:34px; display:flex; flex-direction:column; gap:14px;">
+          <div style="height:8px; border-radius:999px; background:rgba(255,255,255,0.22); overflow:hidden;">
+            <div id="s4-progress" style="height:100%; width:38%; border-radius:999px; background:#ef4444;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; color:rgba(255,255,255,0.72); font-size:18px; font-family:'JetBrains Mono', monospace;">
+            <span id="s4-time">01:24 / 04:12</span>
+            <span>HD · Smooth playback</span>
+          </div>
+        </div>
+        <!-- Collapsing promo overlay -->
+        <div id="s4-banner" class="bad-popup" style="width:420px; background:var(--bad-yellow); border-color:var(--bad-yellow-line); right:34px; top:34px; padding:18px 22px;">
+          <span class="bad-x">×</span>
+          <span style="font-size:12px; opacity:.7;">PROMOTED BANNER</span>
+          <span style="font-size:21px;">Buy More Stuff Today!</span>
+        </div>
+      </div>
+      <!-- Floating Mint Pill -->
+      <div id="s4-pill" class="good-pill" style="position:absolute; left:-46px; top:48px;">
+        <span style="width:14px; height:14px; border-radius:999px; background:var(--good-green);"></span>
+        <span>Video on. Clutter off.</span>
+      </div>
+      <div id="s4-sub" style="position:absolute; right:-24px; bottom:-28px; padding:12px 24px; border-radius:999px; background:#fff; border:2px solid var(--line); color:var(--fg-2); font-size:19px; font-weight:600; box-shadow:0 14px 32px rgba(15,23,42,0.1);">
+        Feed &amp; banner ads hidden safely
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 5: USE CASE 2 — SAFE BROWSING (0:17 - 0:21) -->
+  <section id="scene-5" class="scene" style="flex-direction: column; gap: 48px;">
+    <div id="s5-header" style="text-align:center;">
+      <div class="micro-label" style="margin-bottom: 10px;">USE CASE 02 · CLEAN DOWNLOADS</div>
+      <div class="headline-lg">Only click <span class="accent">what's real.</span></div>
+    </div>
+    <div style="position: relative; width: 1320px; height: 520px; display:flex; align-items:center; justify-content:center;">
+      <!-- Fake buttons -->
+      <div id="s5-fake-1" class="bad-popup" style="left:40px; top:38px; width:360px; background:var(--bad-coral); border-color:var(--bad-coral-line); align-items:center; padding:26px;">
+        <span style="font-size:13px; letter-spacing:.08em; color:#b91c1c;">AD · EXTERNAL LINK</span>
+        <div style="padding:14px 30px; border-radius:12px; background:#ef4444; color:#fff; font-size:22px; font-weight:800;">DOWNLOAD NOW!!</div>
+      </div>
+      <div id="s5-fake-2" class="bad-popup" style="right:45px; top:60px; width:350px; background:var(--bad-yellow); border-color:var(--bad-yellow-line); align-items:center; padding:26px;">
+        <span style="font-size:13px; letter-spacing:.08em; color:#92400e;">SPONSORED INSTALLER</span>
+        <div style="padding:14px 30px; border-radius:12px; background:#d97706; color:#fff; font-size:22px; font-weight:800;">FREE UPDATE</div>
+      </div>
+      <div id="s5-fake-3" class="bad-popup" style="left:160px; bottom:24px; width:360px; background:var(--bad-blue); border-color:var(--bad-blue-line); align-items:center; padding:26px;">
+        <span style="font-size:13px; letter-spacing:.08em; color:#1d4ed8;">PROMOTED MIRROR</span>
+        <div style="padding:14px 30px; border-radius:12px; background:#2563eb; color:#fff; font-size:22px; font-weight:800;">START DOWNLOAD</div>
+      </div>
+      <!-- Real Verified Button -->
+      <div id="s5-real" style="position:relative; z-index:4; width:470px; padding:42px; border-radius:28px; background:#fff; border:3px solid var(--good-line); box-shadow:0 30px 70px -15px rgba(21,128,61,0.22); display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <div style="padding:8px 18px; border-radius:999px; background:var(--good-mint); color:var(--good-green); font-size:16px; font-weight:800; letter-spacing:.05em;">✓ REAL DOWNLOAD</div>
+        <div style="font-size:24px; font-weight:700; color:var(--fg);">project-release-v2.zip</div>
+        <div style="width:100%; padding:20px 0; border-radius:16px; background:var(--accent); color:#fff; font-size:26px; font-weight:800; text-align:center; box-shadow:0 16px 36px -10px rgba(255,107,0,0.45);">Download File</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 6: BEFORE / AFTER WIPE (0:21 - 0:25) -->
+  <section id="scene-6" class="scene" style="flex-direction: column; gap: 36px;">
+    <div id="s6-header" style="text-align:center;">
+      <div class="micro-label" style="margin-bottom: 10px;">SIDE-BY-SIDE COMPARISON</div>
+      <div class="headline-lg">Calm pages in <span class="accent">one sweep.</span></div>
+    </div>
+    <div class="ba-window">
+      <!-- AFTER layer (base) -->
+      <div class="ba-layer" style="background:#fff;">
+        <div class="ba-chrome">
+          <span class="dot" style="background:#ef4444;"></span><span class="dot" style="background:#f59e0b;"></span><span class="dot" style="background:#22c55e;"></span>
+          <div style="margin-left:18px; padding:8px 20px; border-radius:999px; background:#f1f5f9; font-family:'JetBrains Mono',monospace; font-size:16px; color:#334155;">news.example.com/article</div>
+          <div style="margin-left:auto; padding:8px 18px; border-radius:999px; background:var(--good-mint); color:var(--good-green); font-size:15px; font-weight:800; letter-spacing:.08em;">AFTER · ADFREE ON</div>
+        </div>
+        <div style="padding:52px 72px; display:flex; flex-direction:column; gap:24px;">
+          <div style="font-size:18px; font-weight:700; color:var(--accent); letter-spacing:.06em; text-transform:uppercase;">Technology</div>
+          <div style="font-size:50px; font-weight:900; color:var(--fg); line-height:1.1; letter-spacing:-0.03em; max-width:980px;">How cleaner pages keep you focused all day.</div>
+          <div style="height:18px; width:82%; border-radius:99px; background:#e7e4e0;"></div>
+          <div style="height:18px; width:74%; border-radius:99px; background:#e7e4e0;"></div>
+          <div style="height:18px; width:79%; border-radius:99px; background:#e7e4e0;"></div>
+          <div style="height:230px; border-radius:22px; background:linear-gradient(135deg,#fff7f0,#f0fdf4); border:2px solid var(--line); display:flex; align-items:center; justify-content:center; gap:24px; margin-top:16px;">
+            <img src="/assets/panda-shield.png" alt="" style="width:128px; height:auto;" />
+            <div style="font-size:30px; font-weight:800; color:var(--fg);">Zero banners. Zero trackers. Just reading.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BEFORE layer (clipped left of divider) -->
+      <div id="s6-before" class="ba-layer" style="background:#fef9f5; clip-path: inset(0 50% 0 0);">
+        <div class="ba-chrome" style="background:#fee2e2; border-bottom-color:#fca5a5;">
+          <span class="dot" style="background:#ef4444;"></span><span class="dot" style="background:#f59e0b;"></span><span class="dot" style="background:#22c55e;"></span>
+          <div style="margin-left:18px; padding:8px 18px; border-radius:999px; background:#ef4444; color:#fff; font-size:15px; font-weight:800; letter-spacing:.08em;">BEFORE</div>
+          <div style="margin-left:14px; padding:8px 20px; border-radius:999px; background:#fff; font-family:'JetBrains Mono',monospace; font-size:16px; color:#991b1b;">news.example.com/article</div>
+        </div>
+        <div style="padding:52px 72px; display:flex; flex-direction:column; gap:24px;">
+          <div style="font-size:18px; font-weight:700; color:#b91c1c; letter-spacing:.06em; text-transform:uppercase;">Technology</div>
+          <div style="font-size:50px; font-weight:900; color:var(--fg); line-height:1.1; letter-spacing:-0.03em; max-width:980px;">How cleaner pages keep you focused all day.</div>
+          <div style="height:18px; width:82%; border-radius:99px; background:#cbd5e1;"></div>
+          <div style="height:18px; width:74%; border-radius:99px; background:#cbd5e1;"></div>
+          <div style="height:18px; width:79%; border-radius:99px; background:#cbd5e1;"></div>
+          <div style="display:flex; gap:24px; margin-top:16px; height:230px;">
+            <div style="flex:1; padding:26px 30px; border-radius:20px; background:var(--bad-coral); border:3px solid var(--bad-coral-line); font-weight:900; font-size:25px; color:#0f172a; display:flex; flex-direction:column; justify-content:space-between;">
+              <span style="font-size:13px; letter-spacing:.08em; color:#b91c1c;">POP-UP AD</span>
+              <span>MEGA SALE — 95% OFF!</span>
+              <span style="align-self:flex-start; padding:9px 20px; border-radius:10px; background:#ef4444; color:#fff; font-size:16px;">SHOP NOW</span>
+            </div>
+            <div style="flex:1; padding:26px 30px; border-radius:20px; background:var(--bad-yellow); border:3px solid var(--bad-yellow-line); font-weight:900; font-size:23px; color:#0f172a; display:flex; flex-direction:column; justify-content:space-between;">
+              <span style="font-size:13px; letter-spacing:.08em; color:#92400e;">COOKIE NOTICE</span>
+              <span>Accept 142 tracking partners?</span>
+              <span style="align-self:flex-start; padding:9px 20px; border-radius:10px; background:#0f172a; color:#fff; font-size:16px;">ACCEPT ALL</span>
+            </div>
+          </div>
+        </div>
+        <!-- Floating distracting sidebar badge -->
+        <div style="position:absolute; right:72px; top:96px; padding:18px 26px; border-radius:18px; background:var(--bad-blue); border:3px solid var(--bad-blue-line); font-weight:900; font-size:18px; color:#1e3a8a; transform:rotate(3deg); box-shadow:0 16px 32px rgba(15,23,42,0.14);">SPONSORED · TRACKER</div>
+      </div>
+
+      <!-- Vertical Divider Handle -->
+      <div id="s6-handle" style="position:absolute; top:0; bottom:0; left:50%; width:6px; margin-left:-3px; background:var(--accent); box-shadow:0 0 28px rgba(255,107,0,0.65); z-index:10;">
+        <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:64px; height:64px; border-radius:999px; background:var(--accent); border:5px solid #fff; box-shadow:0 10px 28px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; color:#fff; font-size:26px; font-weight:900;">↔</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 7: REAL STATS COUNTER (0:25 - 0:29) -->
+  <section id="scene-7" class="scene" style="flex-direction: column; gap: 28px;">
+    <div class="micro-label" style="color: var(--accent);">REAL BUILT-IN ENGINE</div>
+    <div id="s7-num" style="font-size: 184px; font-weight: 900; line-height: 1; letter-spacing: -0.045em; color: var(--hook-bg); font-variant-numeric: tabular-nums;">0</div>
+    <div class="headline-lg" style="font-size: 56px;">built-in <span class="accent">blocking rules.</span></div>
+    <div id="s7-pills" style="display:flex; gap:18px; margin-top:8px;">
+      <div style="padding:14px 26px; border-radius:999px; background:var(--good-mint); border:2px solid var(--good-line); color:var(--good-green); font-size:22px; font-weight:700;">13,370 active by default</div>
+      <div style="padding:14px 26px; border-radius:999px; background:var(--accent-soft); border:2px solid rgba(255,107,0,0.3); color:var(--accent-ink); font-size:22px; font-weight:700;">93,958 cosmetic filters</div>
+      <div style="padding:14px 26px; border-radius:999px; background:#f8fafc; border:2px solid #cbd5e1; color:var(--hook-bg); font-size:22px; font-weight:700;">0 telemetry</div>
+    </div>
+    <div class="subcopy" style="margin-top:6px;">Filters stay local. Updates optional.</div>
+  </section>
+
+  <!-- SCENE 8: TOOLBAR UI DEMO (0:29 - 0:33) -->
+  <section id="scene-8" class="scene" style="flex-direction: column; gap: 46px;">
+    <div style="text-align:center;">
+      <div class="micro-label" style="margin-bottom: 10px;">AUTHENTIC TOOLBAR POPUP</div>
+      <div class="headline-lg">One click. <span class="accent">Protected.</span></div>
+    </div>
+    <div id="s8-mock" style="position:relative; width:1180px; height:570px;">
+      <div class="chrome-top">
+        <span class="dot" style="background:#ef4444;"></span><span class="dot" style="background:#f59e0b;"></span><span class="dot" style="background:#22c55e;"></span>
+        <div class="toolbar-url">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span>example.com</span>
+        </div>
+        <div id="s8-ext-btn" class="toolbar-ext-btn">
+          <img src="/icon/128.png" alt="AdFree icon" style="width:36px; height:36px; border-radius:8px;" />
+          <div id="s8-ripple-1" class="click-ripple" style="left:50%; top:50%;"></div>
+        </div>
+      </div>
+      <!-- Soft blank browser page behind popup -->
+      <div style="height:486px; border:2px solid var(--line); border-top:none; border-radius:0 0 22px 22px; background:linear-gradient(180deg,#f8fafc,#fff); padding:54px 60px; display:flex; flex-direction:column; gap:20px;">
+        <div style="height:28px; width:42%; border-radius:99px; background:#e2e8f0;"></div>
+        <div style="height:18px; width:56%; border-radius:99px; background:#f1f5f9;"></div>
+        <div style="height:18px; width:48%; border-radius:99px; background:#f1f5f9;"></div>
+        <div style="height:18px; width:52%; border-radius:99px; background:#f1f5f9;"></div>
+      </div>
+
+      <!-- Authentic AdFree Popup Card -->
+      <div id="s8-popup" class="adfree-popup">
+        <div style="padding:18px 22px; border-bottom:1.5px solid var(--line); display:flex; align-items:center; justify-content:space-between; background:#fff;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <img src="/icon/128.png" alt="" style="width:30px; height:30px; border-radius:7px;" />
+            <span style="font-size:20px; font-weight:800; color:var(--fg);">AdFree</span>
+          </div>
+          <span id="s8-status-pill" style="display:inline-flex; align-items:center; gap:8px; font-size:15px; font-weight:700; padding:6px 14px; border-radius:999px; background:#fff7f0; color:#b45309;">
+            <span id="s8-status-dot" style="width:9px; height:9px; border-radius:999px; background:#b45309;"></span>
+            <span id="s8-status-text">Paused</span>
+          </span>
+        </div>
+        <div style="padding:20px 22px; display:flex; flex-direction:column; gap:16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:18px; font-weight:700; color:var(--fg);">Network blocking</div>
+              <div style="font-size:14px; color:var(--fg-muted);">Ads and trackers</div>
+            </div>
+            <div id="s8-sw-1" class="ui-switch" style="background:#e5e7eb;">
+              <div id="s8-knob-1" class="ui-switch-knob"></div>
+              <div id="s8-ripple-2" class="click-ripple" style="left:50%; top:50%;"></div>
+            </div>
+          </div>
+          <div style="height:1px; background:var(--line);"></div>
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:18px; font-weight:700; color:var(--fg);">Element hiding</div>
+              <div style="font-size:14px; color:var(--fg-muted);">Empty ad slots</div>
+            </div>
+            <div id="s8-sw-2" class="ui-switch" style="background:#e5e7eb;"><div id="s8-knob-2" class="ui-switch-knob"></div></div>
+          </div>
+          <div style="height:1px; background:var(--line);"></div>
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:18px; font-weight:700; color:var(--fg);">YouTube ads</div>
+              <div style="font-size:14px; color:var(--fg-muted);">Feed &amp; banner ads (safe)</div>
+            </div>
+            <div id="s8-sw-3" class="ui-switch" style="background:#e5e7eb;"><div id="s8-knob-3" class="ui-switch-knob"></div></div>
+          </div>
+        </div>
+        <div style="padding:14px 22px; background:#f7f5f2; border-top:1.5px solid var(--line); display:flex; justify-content:space-between; font-size:13px; color:var(--fg-muted); font-family:'JetBrains Mono',monospace;">
+          <span>13,370 rules · 3/4 lists</span>
+          <span>Local-first</span>
+        </div>
+      </div>
+
+      <svg id="s8-cursor" class="cursor-svg" viewBox="0 0 24 24" fill="#0f172a" stroke="#fff" stroke-width="1.6"><path d="M4 2L20 11L12.5 13L10 21Z"/></svg>
+    </div>
+  </section>
+
+  <!-- SCENE 9: URL TYPING (0:33 - 0:38) -->
+  <section id="scene-9" class="scene" style="flex-direction: column; gap: 38px;">
+    <div class="micro-label">FIND IT ON THE CHROME WEB STORE</div>
+    <div id="s9-bar" class="hero-url-bar">
+      <div id="s9-lock" style="width:60px; height:60px; border-radius:999px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </div>
+      <div class="mono" style="font-size: 46px; font-weight: 500; color: var(--hook-bg); display:flex; align-items:center; white-space:nowrap;">
+        <span id="s9-typed"></span><span id="s9-caret" style="display:inline-block; width:5px; height:52px; background:var(--accent); margin-left:6px; border-radius:4px;"></span>
+      </div>
+    </div>
+    <div id="s9-sub" class="subcopy" style="font-size: 26px;">Search AdFree. No accounts, no tracking, just a calmer web.</div>
+  </section>
+
+  <!-- SCENE 10: FINAL CTA END-CARD (0:38 - 0:45) -->
+  <section id="scene-10" class="scene" style="flex-direction: column; gap: 30px;">
+    <div id="s10-brand" style="display:flex; align-items:center; gap:26px;">
+      <img src="/assets/panda-shield.png" alt="AdFree mascot" style="width: 148px; height: auto; filter: drop-shadow(0 18px 28px rgba(15,23,42,0.12));" />
+      <div style="display:flex; align-items:center; gap:20px;">
+        <div style="width:88px; height:88px; border-radius:22px; background:#fcfcfb; border:2px solid rgba(255,107,0,0.45); display:flex; align-items:center; justify-content:center; box-shadow:0 16px 36px rgba(15,23,42,0.08);">
+          <img src="/icon/128.png" alt="AdFree logo" style="width:62px; height:62px; border-radius:12px;" />
+        </div>
+        <div style="text-align:left;">
+          <div style="font-size:62px; font-weight:900; letter-spacing:-0.04em; color:var(--hook-bg); line-height:1;">AdFree</div>
+          <div style="font-size:20px; font-weight:600; color:var(--fg-muted); margin-top:4px;">Ad &amp; Tracker Blocker</div>
+        </div>
+      </div>
+    </div>
+    <div id="s10-head" style="text-align:center;">
+      <div class="headline-xl" style="font-size: 86px;">Browse peacefully. <span class="accent">Fewer ads.</span></div>
+    </div>
+    <div id="s10-badge" style="display:inline-flex; align-items:center; gap:12px; padding:12px 26px; border-radius:999px; background:#f8fafc; border:2px solid var(--line); color:var(--fg); font-size:21px; font-weight:700;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#15803d" stroke-width="2.2"/><path d="M8 12l2.8 2.8L16.5 9" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Available on the Chrome Web Store · Manifest V3</span>
+    </div>
+    <div id="s10-cta" class="cta-btn">
+      <span>Add to Chrome — It&apos;s Free</span>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      <div id="s10-shimmer" class="cta-shimmer"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const DISPLAY_URL = params.get('url') || 'chromewebstore.google.com';
+
+  // Populate red tracker eyes via crisp SVG
+  const eyeSvg = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3" fill="#ef4444"/></svg>';
+  document.querySelectorAll('.tracker-eye').forEach((el) => { el.innerHTML = eyeSvg; });
+
+  // Pure math easing helpers
+  const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+  const prog = (t, a, b) => clamp((t - a) / (b - a));
+  const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const easeInCubic = (x) => Math.pow(clamp(x), 3);
+  const easeInOutCubic = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const easeOutExpo = (x) => x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(x));
+  // Damped spring overshoot (0 -> ~1.07 -> 1)
+  const spring = (x) => {
+    const t = clamp(x);
+    if (t === 0 || t === 1) return t;
+    return 1 - Math.exp(-7.2 * t) * Math.cos(11.5 * t);
+  };
+  const lerp = (a, b, p) => a + (b - a) * p;
+
+  const $ = (id) => document.getElementById(id);
+  const scenes = Array.from({ length: 10 }, (_, i) => $(`scene-${i + 1}`));
+  const sparkles = Array.from(document.querySelectorAll('.sparkle'));
+
+  function setSceneVis(idx, alpha) {
+    const el = scenes[idx];
+    el.style.opacity = alpha.toFixed(4);
+    el.style.visibility = alpha > 0.002 ? 'visible' : 'hidden';
+  }
+
+  function applyToggle(swEl, knobEl, onProgress) {
+    const r = Math.round(lerp(229, 255, onProgress));
+    const g = Math.round(lerp(231, 107, onProgress));
+    const b = Math.round(lerp(235, 0, onProgress));
+    swEl.style.backgroundColor = `rgb(${r},${g},${b})`;
+    knobEl.style.transform = `translateX(${(lerp(0, 28, onProgress)).toFixed(2)}px)`;
+  }
+
+  window.__seek = function seek(t) {
+    // Sparkles ambient drift
+    for (const sp of sparkles) {
+      const sx = Number(sp.dataset.sx);
+      const sy = Number(sp.dataset.sy);
+      const ph = Number(sp.dataset.phase);
+      const dy = Math.sin(t * 1.1 + ph) * 9;
+      const sc = 0.8 + 0.3 * Math.sin(t * 1.9 + ph);
+      const rot = Math.sin(t * 0.7 + ph) * 14;
+      sp.style.left = `${sx}px`;
+      sp.style.top = `${(sy + dy).toFixed(1)}px`;
+      sp.style.transform = `scale(${sc.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
+      sp.style.opacity = (0.28 + 0.25 * Math.sin(t * 2.1 + ph)).toFixed(3);
+    }
+
+    // Scene opacity windows
+    const win = (start, end, fadeIn = 0.28, fadeOut = 0.24) => {
+      if (t < start || t > end) return 0;
+      const fin = fadeIn > 0 ? easeOutCubic(prog(t, start, start + fadeIn)) : 1;
+      const fout = fadeOut > 0 ? 1 - easeInCubic(prog(t, end - fadeOut, end)) : 1;
+      return fin * fout;
+    };
+
+    // Scene 1: Dark Hook (0.0 - 3.15)
+    setSceneVis(0, t < 3.15 ? 1 : 0);
+    if (t < 3.3) {
+      const pops = [
+        ['s1-pop-1', 0.2, -5],
+        ['s1-pop-2', 0.5, 4.5],
+        ['s1-pop-3', 0.82, -3.5],
+        ['s1-pop-4', 1.14, 5.5],
+        ['s1-pop-5', 1.48, -2.5],
+      ];
+      for (const [id, at, tilt] of pops) {
+        const sp = spring(prog(t, at, at + 0.45));
+        const wob = Math.sin((t - at) * 3.5) * 1.2 * clamp(t - at);
+        $(id).style.transform = `scale(${(0.2 + 0.8 * sp).toFixed(3)}) rotate(${(tilt + wob).toFixed(2)}deg)`;
+        $(id).style.opacity = clamp(prog(t, at, at + 0.14)).toFixed(3);
+      }
+      ['s1-eye-1', 's1-eye-2', 's1-eye-3', 's1-eye-4'].forEach((id, i) => {
+        const appear = spring(prog(t, 0.7 + i * 0.22, 1.15 + i * 0.22));
+        const blink = Math.abs(Math.sin((t + i * 0.35) * 4.2)) < 0.14 ? 0.22 : 1;
+        $(id).style.transform = `scale(${appear.toFixed(3)}, ${(appear * blink).toFixed(3)})`;
+        $(id).style.opacity = appear.toFixed(3);
+      });
+      const tp = spring(prog(t, 0.05, 0.55));
+      $('s1-title').style.transform = `scale(${(0.92 + 0.08 * tp).toFixed(3)}) translateY(${((1 - tp) * 16).toFixed(1)}px)`;
+    }
+
+    // Radial reveal snap to white (2.85 -> 3.35)
+    const revEl = $('reveal-circle');
+    if (t >= 2.85 && t < 3.45) {
+      const rp = easeOutExpo(prog(t, 2.85, 3.28));
+      revEl.style.opacity = '1';
+      revEl.style.transform = `translate(-50%, -50%) scale(${(rp * 24).toFixed(2)})`;
+    } else {
+      revEl.style.opacity = '0';
+    }
+
+    // Scene 2: Brand Reveal (3.08 - 7.15)
+    const s2a = t >= 3.08 && t < 7.15 ? 1 - easeInCubic(prog(t, 6.85, 7.15)) : 0;
+    setSceneVis(1, s2a);
+    if (s2a > 0) {
+      const mp = spring(prog(t, 3.1, 3.75));
+      const pulse = 1 + 0.024 * Math.sin((t - 3.6) * 4.0);
+      $('s2-mascot').style.transform = `scale(${((0.55 + 0.45 * mp) * pulse).toFixed(3)}) translateY(${((1 - mp) * 28).toFixed(1)}px)`;
+      $('s2-halo').style.transform = `scale(${(0.75 + 0.35 * mp + 0.05 * Math.sin(t * 3)).toFixed(3)})`;
+      const cp = easeOutCubic(prog(t, 3.35, 3.85));
+      $('s2-copy').style.opacity = cp.toFixed(3);
+      $('s2-copy').style.transform = `translateY(${((1 - cp) * 24).toFixed(1)}px)`;
+    }
+
+    // Scene 3: 3-Card Feature Grid (7.05 - 13.15)
+    const s3a = win(7.05, 13.15, 0.25, 0.25);
+    setSceneVis(2, s3a);
+    if (s3a > 0) {
+      const hp = easeOutCubic(prog(t, 7.05, 7.45));
+      $('s3-header').style.opacity = hp.toFixed(3);
+      $('s3-header').style.transform = `translateY(${((1 - hp) * 18).toFixed(1)}px)`;
+      ['s3-c1', 's3-c2', 's3-c3'].forEach((id, i) => {
+        const cp = spring(prog(t, 7.18 + i * 0.2, 7.82 + i * 0.2));
+        $(id).style.opacity = clamp(prog(t, 7.18 + i * 0.2, 7.4 + i * 0.2)).toFixed(3);
+        $(id).style.transform = `translateY(${((1 - cp) * 54).toFixed(1)}px)`;
+      });
+      // Card 1: popup bounces off right/top
+      const bounce = easeInCubic(prog(t, 9.15, 9.75));
+      $('s3-popup-bad').style.transform = `translate(${(bounce * 320).toFixed(1)}px, ${(bounce * -140).toFixed(1)}px) rotate(${(bounce * 22 - 4).toFixed(1)}deg) scale(${(1 - bounce * 0.35).toFixed(3)})`;
+      $('s3-popup-bad').style.opacity = (1 - bounce).toFixed(3);
+      // Card 2: cookie banner collapses downward
+      const collapse = easeInOutCubic(prog(t, 10.25, 10.75));
+      $('s3-cookie-bad').style.transform = `translateY(${(collapse * 120).toFixed(1)}px) scaleY(${(1 - collapse * 0.6).toFixed(3)})`;
+      $('s3-cookie-bad').style.opacity = (1 - collapse).toFixed(3);
+      const okP = spring(prog(t, 10.65, 11.15));
+      $('s3-cookie-ok').style.transform = `scale(${(0.75 + 0.25 * okP).toFixed(3)})`;
+      $('s3-cookie-ok').style.opacity = okP.toFixed(3);
+      // Card 3: cursor glides and clears trackers
+      const curMove = easeInOutCubic(prog(t, 10.7, 11.4));
+      $('s3-cursor').style.left = `${lerp(360, 200, curMove).toFixed(1)}px`;
+      $('s3-cursor').style.top = `${lerp(270, 128, curMove).toFixed(1)}px`;
+      const clickScale = t > 11.42 && t < 11.58 ? 0.82 : 1;
+      $('s3-cursor').style.transform = `scale(${clickScale})`;
+      $('s3-cursor').style.opacity = (prog(t, 10.55, 10.8) * (1 - prog(t, 12.1, 12.45))).toFixed(3);
+      const clearP = easeInCubic(prog(t, 11.48, 11.88));
+      ['s3-eye-a', 's3-eye-b', 's3-eye-c'].forEach((id) => {
+        $(id).style.transform = `scale(${(1 - clearP).toFixed(3)})`;
+        $(id).style.opacity = (1 - clearP).toFixed(3);
+      });
+      const bp = spring(prog(t, 11.75, 12.25));
+      $('s3-blocked-pill').style.transform = `scale(${(0.65 + 0.35 * bp).toFixed(3)})`;
+      $('s3-blocked-pill').style.opacity = bp.toFixed(3);
+    }
+
+    // Scene 4: Video Streaming (13.0 - 17.15)
+    const s4a = win(13.0, 17.15, 0.28, 0.25);
+    setSceneVis(3, s4a);
+    if (s4a > 0) {
+      const sp = spring(prog(t, 13.05, 13.65));
+      $('s4-player').style.transform = `scale(${(0.92 + 0.08 * sp).toFixed(3)})`;
+      const playPulse = t > 13.3 && t < 13.55 ? 0.9 : 1;
+      $('s4-play').style.transform = `translate(-50%,-50%) scale(${playPulse})`;
+      const playProg = prog(t, 13.1, 17.0);
+      $('s4-progress').style.width = `${(18 + playProg * 54).toFixed(2)}%`;
+      const sec = Math.floor(84 + playProg * 40);
+      $('s4-time').textContent = `0${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} / 04:12`;
+      // Banner hides away
+      const bOut = easeInCubic(prog(t, 13.85, 14.3));
+      $('s4-banner').style.transform = `translateY(${(-bOut * 90).toFixed(1)}px) scale(${(1 - bOut * 0.2).toFixed(3)})`;
+      $('s4-banner').style.opacity = (1 - bOut).toFixed(3);
+      const pillP = spring(prog(t, 14.1, 14.6));
+      $('s4-pill').style.transform = `scale(${(0.6 + 0.4 * pillP).toFixed(3)}) rotate(${((1 - pillP) * -8).toFixed(1)}deg)`;
+      $('s4-pill').style.opacity = pillP.toFixed(3);
+      const subP = spring(prog(t, 14.45, 14.95));
+      $('s4-sub').style.opacity = subP.toFixed(3);
+      $('s4-sub').style.transform = `translateY(${((1 - subP) * 16).toFixed(1)}px)`;
+    }
+
+    // Scene 5: Safe Browsing (17.0 - 21.15)
+    const s5a = win(17.0, 21.15, 0.28, 0.25);
+    setSceneVis(4, s5a);
+    if (s5a > 0) {
+      [
+        ['s5-fake-1', 17.55, -5],
+        ['s5-fake-2', 18.02, 4.5],
+        ['s5-fake-3', 18.48, -3],
+      ].forEach(([id, at, rot]) => {
+        const out = easeInCubic(prog(t, at, at + 0.42));
+        $(id).style.opacity = (1 - out).toFixed(3);
+        $(id).style.transform = `rotate(${rot}deg) scale(${(1 - out * 0.35).toFixed(3)}) translateY(${(out * 28).toFixed(1)}px)`;
+      });
+      const rp = spring(prog(t, 17.05, 17.6));
+      const boost = easeOutCubic(prog(t, 18.8, 19.35));
+      $('s5-real').style.transform = `scale(${((0.88 + 0.12 * rp) * (1 + boost * 0.09)).toFixed(3)})`;
+    }
+
+    // Scene 6: Before / After Wipe (21.0 - 25.15)
+    const s6a = win(21.0, 25.15, 0.28, 0.25);
+    setSceneVis(5, s6a);
+    if (s6a > 0) {
+      const sweep = easeInOutCubic(prog(t, 21.4, 24.15));
+      const pct = lerp(88, 12, sweep);
+      $('s6-before').style.clipPath = `inset(0 ${(100 - pct).toFixed(2)}% 0 0)`;
+      $('s6-handle').style.left = `${pct.toFixed(2)}%`;
+    }
+
+    // Scene 7: Rule Engine Counter (25.0 - 29.15)
+    const s7a = win(25.0, 29.15, 0.28, 0.25);
+    setSceneVis(6, s7a);
+    if (s7a > 0) {
+      const cp = easeOutExpo(prog(t, 25.25, 27.5));
+      const val = Math.round(16682 * cp);
+      $('s7-num').textContent = val.toLocaleString('en-US');
+      $('s7-num').style.transform = `scale(${(0.92 + 0.08 * spring(prog(t, 27.42, 27.85))).toFixed(3)})`;
+      const pp = spring(prog(t, 27.55, 28.15));
+      $('s7-pills').style.opacity = pp.toFixed(3);
+      $('s7-pills').style.transform = `translateY(${((1 - pp) * 20).toFixed(1)}px)`;
+    }
+
+    // Scene 8: Toolbar UI Demo (29.0 - 33.15)
+    const s8a = win(29.0, 33.15, 0.28, 0.25);
+    setSceneVis(7, s8a);
+    if (s8a > 0) {
+      // Cursor path: start center-left -> ext button (30.15) -> switch 1 (31.65)
+      let cx = 620, cy = 340, cScale = 1;
+      if (t < 30.2) {
+        const m1 = easeInOutCubic(prog(t, 29.25, 30.12));
+        cx = lerp(620, 1126, m1); cy = lerp(340, 44, m1);
+      } else {
+        const m2 = easeInOutCubic(prog(t, 30.8, 31.6));
+        cx = lerp(1126, 1106, m2); cy = lerp(44, 198, m2);
+      }
+      if ((t > 30.18 && t < 30.34) || (t > 31.68 && t < 31.84)) cScale = 0.82;
+      $('s8-cursor').style.left = `${cx.toFixed(1)}px`;
+      $('s8-cursor').style.top = `${cy.toFixed(1)}px`;
+      $('s8-cursor').style.transform = `scale(${cScale})`;
+
+      // Click ripple 1 (toolbar button)
+      const r1 = prog(t, 30.2, 30.65);
+      $('s8-ripple-1').style.opacity = (r1 > 0 && r1 < 1 ? 1 - r1 : 0).toFixed(3);
+      $('s8-ripple-1').style.transform = `translate(-50%,-50%) scale(${(0.3 + r1 * 1.35).toFixed(3)})`;
+
+      // Popup opens after click
+      const popP = spring(prog(t, 30.35, 30.85));
+      $('s8-popup').style.opacity = clamp(prog(t, 30.35, 30.52)).toFixed(3);
+      $('s8-popup').style.transform = `scale(${(0.84 + 0.16 * popP).toFixed(3)}) translateY(${((1 - popP) * -18).toFixed(1)}px)`;
+
+      // Toggle switches snap ON at 31.7
+      const sw1 = easeOutCubic(prog(t, 31.7, 31.95));
+      const sw2 = easeOutCubic(prog(t, 31.82, 32.06));
+      const sw3 = easeOutCubic(prog(t, 31.92, 32.16));
+      applyToggle($('s8-sw-1'), $('s8-knob-1'), sw1);
+      applyToggle($('s8-sw-2'), $('s8-knob-2'), sw2);
+      applyToggle($('s8-sw-3'), $('s8-knob-3'), sw3);
+
+      const r2 = prog(t, 31.7, 32.15);
+      $('s8-ripple-2').style.opacity = (r2 > 0 && r2 < 1 ? 1 - r2 : 0).toFixed(3);
+      $('s8-ripple-2').style.transform = `translate(-50%,-50%) scale(${(0.3 + r2 * 1.1).toFixed(3)})`;
+
+      const isOn = t >= 31.78;
+      $('s8-status-pill').style.background = isOn ? '#f0fdf4' : '#fff7f0';
+      $('s8-status-pill').style.color = isOn ? '#15803d' : '#b45309';
+      $('s8-status-dot').style.background = isOn ? '#15803d' : '#b45309';
+      $('s8-status-text').textContent = isOn ? 'Protected' : 'Paused';
+    }
+
+    // Scene 9: URL Typing (33.0 - 38.15)
+    const s9a = win(33.0, 38.15, 0.28, 0.25);
+    setSceneVis(8, s9a);
+    if (s9a > 0) {
+      const bp = spring(prog(t, 33.05, 33.55));
+      $('s9-bar').style.transform = `scale(${(0.92 + 0.08 * bp).toFixed(3)})`;
+      const tp = prog(t, 33.6, 36.05);
+      const count = Math.round(tp * DISPLAY_URL.length);
+      $('s9-typed').textContent = DISPLAY_URL.slice(0, count);
+      const done = tp >= 1;
+      const caretOn = Math.floor(t * 2.6) % 2 === 0 || !done;
+      $('s9-caret').style.opacity = caretOn ? '1' : '0';
+      const glow = easeOutCubic(prog(t, 36.05, 36.5));
+      $('s9-bar').style.borderColor = glow > 0.1 ? `rgba(255, 107, 0, ${(0.25 + 0.55 * glow).toFixed(2)})` : 'var(--line)';
+      $('s9-bar').style.boxShadow = `0 28px 70px -16px rgba(15,23,42,0.14), 0 0 ${(glow * 48).toFixed(1)}px rgba(255,107,0,${(glow * 0.28).toFixed(3)})`;
+      $('s9-lock').style.background = done ? '#dcfce7' : '#f1f5f9';
+      $('s9-lock').style.color = done ? '#15803d' : '#64748b';
+      const sp = easeOutCubic(prog(t, 36.1, 36.6));
+      $('s9-sub').style.opacity = sp.toFixed(3);
+      $('s9-sub').style.transform = `translateY(${((1 - sp) * 14).toFixed(1)}px)`;
+    }
+
+    // Scene 10: Final CTA End-Card (38.0 - 45.0)
+    const s10a = t >= 38.0 ? easeOutCubic(prog(t, 38.0, 38.35)) : 0;
+    setSceneVis(9, s10a);
+    if (s10a > 0) {
+      const bp = spring(prog(t, 38.1, 38.75));
+      $('s10-brand').style.transform = `scale(${(0.84 + 0.16 * bp).toFixed(3)}) translateY(${((1 - bp) * 20).toFixed(1)}px)`;
+      const hp = easeOutCubic(prog(t, 38.35, 38.85));
+      $('s10-head').style.opacity = hp.toFixed(3);
+      $('s10-head').style.transform = `translateY(${((1 - hp) * 24).toFixed(1)}px)`;
+      const bgp = spring(prog(t, 38.65, 39.2));
+      $('s10-badge').style.opacity = clamp(prog(t, 38.65, 38.88)).toFixed(3);
+      $('s10-badge').style.transform = `scale(${(0.9 + 0.1 * bgp).toFixed(3)})`;
+      const cp = spring(prog(t, 38.95, 39.55));
+      const holdPulse = 1 + 0.016 * Math.sin((t - 39.5) * 3.4);
+      $('s10-cta').style.opacity = clamp(prog(t, 38.95, 39.18)).toFixed(3);
+      $('s10-cta').style.transform = `scale(${((0.82 + 0.18 * cp) * holdPulse).toFixed(3)})`;
+      // Glossy diagonal light sweep every 2.2s
+      const shP = ((t - 39.6) % 2.2) / 0.85;
+      $('s10-shimmer').style.left = shP >= 0 && shP <= 1 ? `${lerp(-180, 620, shP).toFixed(1)}px` : '-220px';
+    }
+  };
+
+  Promise.all([
+    document.fonts.ready,
+    ...Array.from(document.images).map((img) =>
+      img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })
+    ),
+  ]).then(() => {
+    window.__seek(0);
+    window.__ready = true;
+  });
+</script>
+</body>
+</html>

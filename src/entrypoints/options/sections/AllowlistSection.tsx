@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Button } from '../../../components/Button';
+import { IconPandaMascot } from '../../../components/Icons';
 import { SectionHeader } from '../../../components/SectionHeader';
 import { normalizeDomainInput } from '../../../core/compiler/dnr-compiler';
 
@@ -84,11 +85,16 @@ export function AllowlistSection({
       )}
 
       {filtered.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-[var(--text-muted)] border-t border-[var(--border-subtle)]">
-          {allowlist.length === 0
-            ? 'No websites are allowlisted.'
-            : 'No matching domains found.'}
-        </p>
+        <div className="py-8 text-center border-t border-[var(--border-subtle)] space-y-2">
+          {allowlist.length === 0 && (
+            <IconPandaMascot className="w-20 h-auto mx-auto opacity-95" />
+          )}
+          <p className="text-[13px] text-[var(--text-muted)]">
+            {allowlist.length === 0
+              ? 'No websites are allowlisted.'
+              : 'No matching domains found.'}
+          </p>
+        </div>
       ) : (
         <ul className="divide-y divide-[var(--border-subtle)] border-t border-b border-[var(--border-subtle)]">
           {filtered.map((domain) => (

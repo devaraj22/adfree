@@ -1,7 +1,16 @@
-import { useCallback, useMemo, useState } from 'react';
-import { IconBrandMark, IconExternalLink } from '../../components/Icons';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
-  APP_LINKS,
+  IconActivity,
+  IconBrandMark,
+  IconCheckCircle,
+  IconCode,
+  IconDocument,
+  IconEyeOff,
+  IconList,
+  IconPandaMascot,
+  IconShield,
+} from '../../components/Icons';
+import {
   getAppMetadata,
   SUBSCRIPTION_CATALOG,
 } from '../../config/app.config';
@@ -11,32 +20,71 @@ import type { QuotaUsage } from '../../core/types';
 import { useExtensionState } from '../../hooks/useExtensionState';
 import { sanitizeSettingsImport } from '../../services/storage.service';
 import { AllowlistSection } from './sections/AllowlistSection';
+import { BlockedElementsSection } from './sections/BlockedElementsSection';
 import { CustomRulesSection } from './sections/CustomRulesSection';
 import { DiagnosticsSection } from './sections/DiagnosticsSection';
 import { FilterListsSection } from './sections/FilterListsSection';
 import { GeneralSection } from './sections/GeneralSection';
+import { PrivacyTermsSection } from './sections/PrivacyTermsSection';
+import { ReportIssueSection } from './sections/ReportIssueSection';
 
-type SettingsSection = 'general' | 'lists' | 'allowlist' | 'custom' | 'diagnostics';
+// Set true when ready to expose the raw ABP Custom Rules editor in the Settings webpage
+const SHOW_CUSTOM_RULES = false;
 
-const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'lists', label: 'Filter Lists' },
-  { id: 'allowlist', label: 'Allowlist' },
-  { id: 'custom', label: 'Custom Rules' },
-  { id: 'diagnostics', label: 'Diagnostics' },
+type SettingsSection =
+  | 'general'
+  | 'lists'
+  | 'allowlist'
+  | 'blocked'
+  | 'custom'
+  | 'diagnostics'
+  | 'privacy'
+  | 'report';
+
+const NAV_ITEMS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
+  { id: 'general', label: 'Features', icon: <IconShield className="w-3.5 h-3.5" /> },
+  { id: 'lists', label: 'Filter Lists', icon: <IconList className="w-3.5 h-3.5" /> },
+  { id: 'allowlist', label: 'Allowlist', icon: <IconCheckCircle className="w-3.5 h-3.5" /> },
+  { id: 'blocked', label: 'Blocked Elements', icon: <IconEyeOff className="w-3.5 h-3.5" /> },
+  ...(SHOW_CUSTOM_RULES
+    ? [{ id: 'custom' as const, label: 'Custom Rules', icon: <IconCode className="w-3.5 h-3.5" /> }]
+    : []),
+  { id: 'diagnostics', label: 'Diagnostics', icon: <IconActivity className="w-3.5 h-3.5" /> },
+  { id: 'privacy', label: 'Privacy & Terms', icon: <IconDocument className="w-3.5 h-3.5" /> },
 ];
 
-function readInitialSection(): SettingsSection {
-  if (typeof window === 'undefined') return 'general';
-  const rawHash = window.location.hash.replace(/^#/, '');
-  const match = NAV_ITEMS.find((item) => item.id === rawHash);
-  return match ? match.id : 'general';
+const ALL_SECTIONS: SettingsSection[] = [
+  'general',
+  'lists',
+  'allowlist',
+  'blocked',
+  ...(SHOW_CUSTOM_RULES ? (['custom'] as const) : []),
+  'diagnostics',
+  'privacy',
+  'report',
+];
+
+function parseInitialHash(): { section: SettingsSection; site: string } {
+  if (typeof window === 'undefined') return { section: 'general', site: '' };
+  const raw = window.location.hash.replace(/^#/, '');
+  const [sectionPart, queryPart] = raw.split('?');
+  const valid = ALL_SECTIONS.find((s) => s === sectionPart) ?? 'general';
+  const params = new URLSearchParams(queryPart ?? '');
+  return { section: valid, site: params.get('site') ?? '' };
 }
 
 export default function App() {
-  const [section, setSection] = useState<SettingsSection>(readInitialSection);
+  const initial = useMemo(parseInitialHash, []);
+  const [section, setSection] = useState<SettingsSection>(initial.section);
   const { settings, summary, mutateSettings } = useExtensionState();
   const appMeta = getAppMetadata();
+
+  const selectSection = useCallback((next: SettingsSection) => {
+    setSection(next);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', `#${next}`);
+    }
+  }, []);
 
   const fallbackQuota = useMemo<QuotaUsage>(() => {
     let staticCount = 0;
@@ -244,77 +292,72 @@ export default function App() {
     [mutateSettings]
   );
 
+  const wrapInCard = section !== 'general' && section !== 'privacy';
+
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg-surface)]">
-      {/* Left Navigation Sidebar */}
-      <aside className="w-full md:w-[220px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-5 flex flex-col justify-between">
-        <div>
-          <div className="flex items-center gap-2.5 px-2 pb-5">
-            <IconBrandMark className="w-5 h-5 rounded-[4px]" />
-            <h1 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] truncate">
-              {appMeta.shortName}
-            </h1>
+    <div className="relative min-h-screen af-page-bg text-[var(--text-primary)] px-4 sm:px-6 py-10">
+      {/* Subtle panda background watermark on the right side */}
+      <div aria-hidden="true" className="af-bg-watermark">
+        <IconPandaMascot decorative className="w-full h-auto" />
+      </div>
+
+      <div className="relative z-10 max-w-[920px] mx-auto flex flex-col gap-7">
+        {/* Header */}
+        <header className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-accent)] flex items-center justify-center shrink-0 transition-transform duration-200 hover:scale-[1.04]">
+              <IconBrandMark className="w-8 h-8 rounded-md" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--text-primary)] truncate">
+                {appMeta.shortName}
+              </h1>
+              <p className="text-[12.5px] text-[var(--text-secondary)]">
+                Settings &amp; preferences
+              </p>
+            </div>
           </div>
+        </header>
 
-          <nav
-            className="flex md:flex-col gap-0.5 overflow-x-auto pb-1 md:pb-0"
-            aria-label="Settings sections"
-          >
-            {NAV_ITEMS.map((item) => {
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setSection(item.id)}
-                  className={`shrink-0 md:w-full text-left px-2.5 py-1.5 rounded-[6px] text-[13px] cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] font-normal'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+        {/* Pill Tab Navigation */}
+        <nav
+          className="af-nav-pill rounded-2xl sm:rounded-full p-1.5 flex flex-wrap items-center justify-center gap-1"
+          aria-label="Settings sections"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => selectSection(item.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-medium cursor-pointer transition-all whitespace-nowrap ${
+                  active
+                    ? 'af-nav-tab-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-        <div className="hidden md:flex flex-col gap-2 pt-4 mt-6 border-t border-[var(--border-subtle)] px-2 text-[11.5px] text-[var(--text-muted)]">
-          <div className="flex items-center gap-3">
-            <a
-              href={APP_LINKS.privacy}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="af-link inline-flex items-center gap-1"
-            >
-              <span>Privacy</span>
-              <IconExternalLink className="w-2.5 h-2.5" />
-            </a>
-            <a
-              href={APP_LINKS.support}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="af-link inline-flex items-center gap-1"
-            >
-              <span>Support</span>
-              <IconExternalLink className="w-2.5 h-2.5" />
-            </a>
-          </div>
-          <div>v{appMeta.version} · Local-first</div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 px-6 py-8 md:px-12 md:py-10">
-        <div className="max-w-[680px]">
+        {/* Main Content */}
+        <main
+          key={section}
+          className={`af-animate-enter ${wrapInCard ? 'af-card p-6 sm:p-7' : ''}`}
+        >
           {section === 'general' && (
             <GeneralSection
               appName={appMeta.shortName}
               settings={settings}
+              annoyancesEnabled={settings.enabledSubscriptions['annoyances-core'] ?? false}
               onToggleProtection={handleToggleProtection}
               onToggleCosmetic={handleToggleCosmetic}
+              onToggleAnnoyances={(checked) => handleToggleSubscription('annoyances-core', checked)}
               onToggleScriptlets={handleToggleScriptlets}
               onToggleYouTubeAds={handleToggleYouTubeAds}
               onToggleBadgeCount={handleToggleBadgeCount}
@@ -344,7 +387,14 @@ export default function App() {
             />
           )}
 
-          {section === 'custom' && (
+          {section === 'blocked' && (
+            <BlockedElementsSection
+              settings={settings}
+              onSaveCustomRules={handleSaveCustomRules}
+            />
+          )}
+
+          {SHOW_CUSTOM_RULES && section === 'custom' && (
             <CustomRulesSection
               savedRaw={settings.customRulesRaw}
               onSave={handleSaveCustomRules}
@@ -356,10 +406,52 @@ export default function App() {
               quota={effectiveQuota}
               settings={settings}
               protectionEnabled={settings.protectionEnabled}
+              onOpenReport={() => selectSection('report')}
             />
           )}
-        </div>
-      </main>
+
+          {section === 'privacy' && (
+            <PrivacyTermsSection appName={appMeta.shortName} />
+          )}
+
+          {section === 'report' && (
+            <ReportIssueSection
+              appName={appMeta.shortName}
+              version={appMeta.version}
+              settings={settings}
+              initialSite={initial.site}
+            />
+          )}
+        </main>
+
+        {/* In-Extension Footer (zero external GitHub redirects) */}
+        <footer className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--border-subtle)] text-[12px] text-[var(--text-muted)]">
+          <div>{appMeta.shortName} · Local-first protection</div>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => selectSection('blocked')}
+              className="af-link font-medium cursor-pointer"
+            >
+              Blocked Elements
+            </button>
+            <button
+              type="button"
+              onClick={() => selectSection('report')}
+              className="af-link font-medium cursor-pointer"
+            >
+              Report an Issue
+            </button>
+            <button
+              type="button"
+              onClick={() => selectSection('privacy')}
+              className="af-link font-medium cursor-pointer"
+            >
+              Privacy &amp; Terms
+            </button>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

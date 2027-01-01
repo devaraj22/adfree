@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { IconExternalLink } from '../../../components/Icons';
 import { SectionHeader } from '../../../components/SectionHeader';
-import { APP_LINKS } from '../../../config/app.config';
 import { ABP_RESOURCE_TYPE_MAP } from '../../../core/constants';
 import { evaluateNetworkRequest } from '../../../core/evaluator/request-evaluator';
 import type {
@@ -20,6 +18,7 @@ interface DiagnosticsSectionProps {
   quota: QuotaUsage;
   settings: ExtensionSettings;
   protectionEnabled: boolean;
+  onOpenReport?: () => void;
 }
 
 const RESOURCE_TYPES = Array.from(new Set(Object.values(ABP_RESOURCE_TYPE_MAP)));
@@ -28,6 +27,7 @@ export function DiagnosticsSection({
   quota,
   settings,
   protectionEnabled,
+  onOpenReport,
 }: DiagnosticsSectionProps) {
   const [diagUrl, setDiagUrl] = useState('');
   const [diagPage, setDiagPage] = useState('');
@@ -138,15 +138,15 @@ export function DiagnosticsSection({
         title="Diagnostics"
         description="Manifest V3 rule quotas and local request matching check."
         action={
-          <a
-            href={APP_LINKS.reportIssue}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="af-link inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap"
-          >
-            <span>Report broken site</span>
-            <IconExternalLink className="w-3 h-3" />
-          </a>
+          onOpenReport ? (
+            <button
+              type="button"
+              onClick={onOpenReport}
+              className="af-link inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              Report broken site
+            </button>
+          ) : undefined
         }
       />
 

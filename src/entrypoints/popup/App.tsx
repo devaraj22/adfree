@@ -5,6 +5,7 @@ import {
   IconActivity,
   IconBrandMark,
   IconCrosshair,
+  IconEyeOff,
   IconFlag,
   IconPause,
   IconPlay,
@@ -16,7 +17,6 @@ import { StatsChart } from '../../components/StatsChart';
 import { StatusBanner } from '../../components/StatusBanner';
 import { Switch } from '../../components/Switch';
 import {
-  APP_LINKS,
   getAppMetadata,
   SUBSCRIPTION_CATALOG,
 } from '../../config/app.config';
@@ -239,24 +239,11 @@ export default function App() {
   }, [currentTabId]);
 
   const handleReportIssue = useCallback(() => {
-    const params = new URLSearchParams({
-      title: currentDomain
-        ? `Site issue: ${currentDomain}`
-        : `AdFree v${appMeta.version} issue`,
-      body: [
-        `AdFree version: ${appMeta.version}`,
-        currentDomain ? `Site hostname: ${currentDomain}` : 'Site hostname: (not specified)',
-        '',
-        'Describe what happened (ads shown or page broken):',
-      ].join('\n'),
-    });
-    const url = `${APP_LINKS.reportIssue}?${params.toString()}`;
-    if (browser?.tabs?.create) {
-      void browser.tabs.create({ url });
-      return;
-    }
-    window.open(url, '_blank', 'noreferrer,noopener');
-  }, [appMeta.version, currentDomain]);
+    const query = currentDomain
+      ? `report?site=${encodeURIComponent(currentDomain)}`
+      : 'report';
+    handleOpenSettings(query);
+  }, [currentDomain, handleOpenSettings]);
 
   const handleResetStats = useCallback(() => {
     void resetStats().then(setStatsStore).catch(() => {});
@@ -295,29 +282,31 @@ export default function App() {
 
   const content = (
     <div
-      className={`w-[340px] bg-[var(--bg-surface)] text-[var(--text-primary)] ${
+      className={`w-[348px] af-page-bg text-[var(--text-primary)] ${
         isExtensionRuntime
           ? ''
-          : 'rounded-lg border border-[var(--border-subtle)] overflow-hidden'
+          : 'rounded-2xl border border-[var(--border-subtle)] overflow-hidden'
       }`}
     >
       {/* Top Bar */}
-      <header className="px-4 h-11 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <IconBrandMark className="w-[18px] h-[18px] rounded-[4px]" />
-          <span className="text-[13.5px] font-semibold tracking-[-0.015em] truncate">
+      <header className="px-4 h-12 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[var(--bg-card)] border border-[var(--border-accent)] flex items-center justify-center shrink-0">
+            <IconBrandMark className="w-4 h-4 rounded-[3px]" />
+          </div>
+          <span className="text-[14px] font-bold tracking-[-0.015em] truncate">
             {appMeta.shortName}
           </span>
         </div>
 
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
           {currentDomain && currentTabId !== null && (
             <button
               type="button"
               onClick={handleReloadTab}
               title="Reload current tab"
               aria-label="Reload current tab"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-all duration-150 active:scale-95"
             >
               <IconRefresh className="w-[15px] h-[15px]" />
             </button>
@@ -335,7 +324,7 @@ export default function App() {
                 ? 'Pause protection globally'
                 : 'Resume protection globally'
             }
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-all duration-150 active:scale-95"
           >
             {settings.protectionEnabled ? (
               <IconPause className="w-[15px] h-[15px]" />
@@ -348,7 +337,7 @@ export default function App() {
             onClick={() => handleOpenSettings()}
             title="Settings"
             aria-label="Open Settings"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-all duration-150 active:scale-95"
           >
             <IconSettings className="w-[15px] h-[15px]" />
           </button>
@@ -365,7 +354,9 @@ export default function App() {
           )}
           <div className="inline-flex items-center justify-center gap-1.5">
             <span
-              className={`h-2 w-2 rounded-full shrink-0 ${heroDotTone}`}
+              className={`h-2 w-2 rounded-full shrink-0 ${heroDotTone} ${
+                settings.protectionEnabled && !isSiteAllowlisted ? 'af-status-pulse' : ''
+              }`}
               aria-hidden="true"
             />
             <h1 className={`text-[15.5px] font-semibold tracking-[-0.015em] ${heroTone}`}>
@@ -400,13 +391,13 @@ export default function App() {
         )}
       </section>
 
-      {/* Segmented Tabs */}
-      <div className="px-4 pb-2.5">
+      {/* Segmented Pill Tabs */}
+      <div className="px-4 pb-3">
         <div
           role="tablist"
           aria-label="Popup views"
           onKeyDown={handleTabKeyDown}
-          className="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+          className="af-nav-pill grid grid-cols-2 gap-1 p-1 rounded-full"
         >
           {(
             [
@@ -424,10 +415,10 @@ export default function App() {
                 aria-selected={selected}
                 aria-controls={`panel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-1.5 rounded-[5px] text-[12px] font-medium cursor-pointer transition-colors ${
+                className={`py-1.5 rounded-full text-[12px] font-medium cursor-pointer transition-all ${
                   selected
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'af-nav-tab-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 {tab.label}
@@ -443,9 +434,9 @@ export default function App() {
           id="panel-actions"
           role="tabpanel"
           aria-labelledby="tab-actions"
-          className="border-t border-[var(--border-subtle)]"
+          className="px-4 pb-4 space-y-2.5 af-animate-enter-fast"
         >
-          <section className="px-4 divide-y divide-[var(--border-subtle)]">
+          <section className="af-card px-3.5 py-0.5 divide-y divide-[var(--border-subtle)]">
             <SettingsRow
               compact
               title="Network blocking"
@@ -488,12 +479,12 @@ export default function App() {
             />
           </section>
 
-          <section className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+          <section className="af-card overflow-hidden divide-y divide-[var(--border-subtle)]">
             <button
               type="button"
               disabled={!currentDomain || currentTabId === null}
               onClick={() => void handleStartPicker()}
-              className="w-full px-4 py-2 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <IconCrosshair className="w-[14px] h-[14px] shrink-0 text-[var(--text-secondary)]" />
               <span>Block element manually</span>
@@ -501,8 +492,17 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => handleOpenSettings('blocked')}
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+            >
+              <IconEyeOff className="w-[14px] h-[14px] shrink-0 text-[var(--text-secondary)]" />
+              <span>Blocked elements</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleOpenSettings('diagnostics')}
-              className="w-full px-4 py-2 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
             >
               <IconActivity className="w-[14px] h-[14px] shrink-0 text-[var(--text-secondary)]" />
               <span>Open Diagnostics</span>
@@ -511,7 +511,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleReportIssue}
-              className="w-full px-4 py-2 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
             >
               <IconFlag className="w-[14px] h-[14px] shrink-0 text-[var(--text-secondary)]" />
               <span>Report an issue</span>
@@ -523,7 +523,7 @@ export default function App() {
           id="panel-stats"
           role="tabpanel"
           aria-labelledby="tab-stats"
-          className="px-4 py-2.5 border-t border-[var(--border-subtle)] space-y-2"
+          className="px-4 py-2.5 border-t border-[var(--border-subtle)] space-y-2 af-animate-enter-fast"
         >
           <div className="flex items-center justify-between gap-2">
             <select
@@ -593,14 +593,13 @@ export default function App() {
         <span>
           {activeRuleCount.toLocaleString()} rules · {enabledListCount}/{totalListCount} lists
         </span>
-        <a
-          href={APP_LINKS.privacy}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="af-link font-medium"
+        <button
+          type="button"
+          onClick={() => handleOpenSettings('privacy')}
+          className="af-link font-medium cursor-pointer"
         >
-          Privacy
-        </a>
+          Privacy &amp; Terms
+        </button>
       </footer>
     </div>
   );

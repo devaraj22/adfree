@@ -1,0 +1,78 @@
+name: Update Filter Lists
+
+on:
+  schedule:
+    # Weekly refresh every Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-filter-lists
+  cancel-in-progress: false
+
+jobs:
+  sync-lists:
+    name: Refresh Bundled Filter Lists
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download latest bundled filter-list snapshots
+        run: npm run rulesets:sync
+
+      - name: Rebuild rulesets, verify lint, typecheck, tests, and MV3 ZIP
+        run: |
+          npm run build:ci
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Open or update PR when filter lists change
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- src/data/ public/rulesets/ public/cosmetic/; then
+            echo "No filter-list changes detected."
+            exit 0
+          fi
+
+          BRANCH="chore/update-filter-lists"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add src/data/ public/rulesets/ public/cosmetic/
+          git commit -m "Update bundled filter-list snapshots"
+          git fetch origin "$BRANCH" 2>/dev/null || true
+          git push --force-with-lease origin "$BRANCH"
+
+          EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "Update bundled filter-list snapshots" \
+              --body "Automated weekly refresh of bundled EasyList, EasyPrivacy, Peter Lowe, and Annoyances snapshots. Verified locally with \`build:ci\`, \`lint\`, \`typecheck\`, and unit tests; CI E2E will run automatically on this PR."
+          else
+            echo "Updated existing PR #$EXISTING."
+          fi
