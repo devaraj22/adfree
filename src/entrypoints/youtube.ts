@@ -1,6 +1,7 @@
 const GUARD_KEY = Symbol.for('adfree_youtube_installed');
-const STYLE_ID = 'adfree-youtube-css';
 const YT_API_RE = /\/youtubei\/v1\/(?:player|next|browse|search)/i;
+const MAX_WALK_DEPTH = 16;
+const MAX_WALK_ARRAY_LENGTH = 2000;
 
 const AD_KEYS = [
   'adPlacements',
@@ -9,6 +10,16 @@ const AD_KEYS = [
   'adBreakHeartbeatParams',
   'adBreaks',
   'adPlaybackContext',
+] as const;
+
+const PLAYER_CONTEXT_KEYS = [
+  'videoDetails',
+  'streamingData',
+  'playabilityStatus',
+  'contents',
+  'onResponseReceivedEndpoints',
+  'playerResponse',
+  'responseContext',
 ] as const;
 
 const AD_RENDERER_KEYS = new Set([
@@ -56,14 +67,6 @@ const OBJECT_CONTAINER_KEYS = [
   'primaryResults',
 ] as const;
 
-const SKIP_BUTTON_SELECTORS = [
-  '.ytp-skip-ad-button',
-  '.ytp-ad-skip-button',
-  '.ytp-ad-skip-button-modern',
-  '.ytp-ad-skip-button-slot button',
-  '.videoAdUiSkipButton',
-];
-
 const YOUTUBE_AD_CSS = `
 #masthead-ad,
 #player-ads,
@@ -91,10 +94,21 @@ ytd-reel-video-renderer:has(ytd-ad-slot-renderer),
 `;
 
 function hasYouTubeMarker(obj: Record<string, unknown>): boolean {
+  let hasAdKey = false;
   for (const key of AD_KEYS) {
-    if (key in obj) return true;
+    if (key in obj) {
+      hasAdKey = true;
+      break;
+    }
   }
-  return 'playerResponse' in obj || 'responseContext' in obj;
+  if (!hasAdKey && !('playerResponse' in obj)) {
+    return false;
+  }
+  // Require real player/browse context so synthetic probe objects (e.g. bare { adPlacements: [] }) stay untouched
+  for (const ctxKey of PLAYER_CONTEXT_KEYS) {
+    if (ctxKey in obj) return true;
+  }
+  return false;
 }
 
 function isAdRendererObject(value: unknown): boolean {
@@ -121,12 +135,12 @@ function pruneYouTubeAds(root: unknown): unknown {
   const seen = new WeakSet<object>();
 
   const walk = (node: unknown, depth: number): void => {
-    if (!node || typeof node !== 'object' || depth > 8) return;
+    if (!node || typeof node !== 'object' || depth > MAX_WALK_DEPTH) return;
     if (seen.has(node as object)) return;
     seen.add(node as object);
 
     if (Array.isArray(node)) {
-      if (node.length > 500) return;
+      if (node.length > MAX_WALK_ARRAY_LENGTH) return;
       for (let i = node.length - 1; i >= 0; i--) {
         if (isAdRendererObject(node[i])) {
           node.splice(i, 1);
@@ -185,9 +199,18 @@ function installGlobalPropertyPruner(propName: string): void {
   }
 }
 
+function setFunctionName(fn: object, name: string): void {
+  try {
+    Object.defineProperty(fn, 'name', { value: name, configurable: true });
+  } catch {
+    // Ignore if environment forbids redefining function name
+  }
+}
+
 function installDataPruners(): void {
   const originalParse = JSON.parse;
-  JSON.parse = function patchedJsonParse(
+  const wrappedParse = function (
+    this: unknown,
     text: string,
     reviver?: (this: unknown, key: string, value: unknown) => unknown
   ): unknown {
@@ -202,54 +225,74 @@ function installDataPruners(): void {
     }
     return parsed;
   };
+  setFunctionName(wrappedParse, 'parse');
+  JSON.parse = wrappedParse;
 
   if (typeof Response !== 'undefined' && typeof Response.prototype?.json === 'function') {
     const originalResponseJson = Response.prototype.json;
-    Response.prototype.json = async function patchedResponseJson(this: Response): Promise<unknown> {
+    const wrappedResponseJson = async function (this: Response): Promise<unknown> {
       const data = await originalResponseJson.call(this);
-      if (data && typeof data === 'object') {
-        const isYtApi = Boolean(this.url && YT_API_RE.test(this.url));
-        if (isYtApi || (!this.url && hasYouTubeMarker(data as Record<string, unknown>))) {
-          pruneYouTubeAds(data);
-        }
+      // Only prune real /youtubei/v1/* responses; never alter synthetic (!this.url) probe objects
+      if (data && typeof data === 'object' && this.url && YT_API_RE.test(this.url)) {
+        pruneYouTubeAds(data);
       }
       return data;
     };
+    setFunctionName(wrappedResponseJson, 'json');
+    Response.prototype.json = wrappedResponseJson;
   }
 
   installGlobalPropertyPruner('ytInitialPlayerResponse');
   installGlobalPropertyPruner('ytInitialData');
 }
 
-function injectYouTubeStyles(): void {
-  const attach = (): boolean => {
+function createStyleManager(): () => void {
+  // Hold style reference in closure without an extension-named DOM ID attribute
+  let styleEl: HTMLStyleElement | null = null;
+  let headObserver: MutationObserver | null = null;
+
+  const ensureAttached = (): boolean => {
     const root = document.head ?? document.documentElement;
     if (!root) return false;
-    if (document.getElementById(STYLE_ID)) return true;
-
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = YOUTUBE_AD_CSS;
-    root.appendChild(style);
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.textContent = YOUTUBE_AD_CSS;
+    }
+    if (!styleEl.isConnected) {
+      root.appendChild(styleEl);
+    }
+    if (document.head && !headObserver) {
+      headObserver = new MutationObserver(() => {
+        if (styleEl && !styleEl.isConnected) {
+          ensureAttached();
+        }
+      });
+      headObserver.observe(document.head, { childList: true });
+    }
     return true;
   };
 
-  if (attach()) return;
+  if (!ensureAttached()) {
+    const rootObs = new MutationObserver(() => {
+      if (ensureAttached()) {
+        rootObs.disconnect();
+      }
+    });
+    rootObs.observe(document, { childList: true });
+  }
 
-  const rootObs = new MutationObserver(() => {
-    if (attach()) {
-      rootObs.disconnect();
-    }
-  });
-  rootObs.observe(document, { childList: true });
+  return () => {
+    ensureAttached();
+  };
 }
 
-function installPlaybackFallback(): void {
-  let savedPlayback: { muted: boolean; playbackRate: number } | null = null;
+function installPlaybackFallback(ensureStyleAttached: () => void): void {
+  let savedPlayback: { video: HTMLVideoElement; muted: boolean; playbackRate: number } | null = null;
   let lastActionAt = 0;
   let activeAdTimer: number | null = null;
   let observedPlayer: Element | null = null;
   let playerObserver: MutationObserver | null = null;
+  let mountObs: MutationObserver | null = null;
 
   const clearAdTimer = (): void => {
     if (activeAdTimer !== null) {
@@ -260,19 +303,21 @@ function installPlaybackFallback(): void {
 
   const restorePlayback = (video: HTMLVideoElement | null): void => {
     if (!savedPlayback) return;
-    if (video) {
-      video.muted = savedPlayback.muted;
-      video.playbackRate = savedPlayback.playbackRate;
+    const targetVideo = video ?? savedPlayback.video;
+    if (document.contains(targetVideo)) {
+      targetVideo.muted = savedPlayback.muted;
+      targetVideo.playbackRate = savedPlayback.playbackRate;
     }
     savedPlayback = null;
   };
 
-  const trySkipButtons = (): void => {
-    for (const sel of SKIP_BUTTON_SELECTORS) {
-      const btn = document.querySelector<HTMLElement>(sel);
-      if (btn && !btn.hasAttribute('disabled')) {
-        btn.click();
-      }
+  const resetDetachedPlayer = (): void => {
+    if (observedPlayer && !document.contains(observedPlayer)) {
+      playerObserver?.disconnect();
+      playerObserver = null;
+      observedPlayer = null;
+      clearAdTimer();
+      savedPlayback = null;
     }
   };
 
@@ -285,78 +330,6 @@ function installPlaybackFallback(): void {
       nextBtn.click();
     }
   };
-
-  const evaluatePlayer = (): void => {
-    const player = document.getElementById('movie_player');
-    const video =
-      player?.querySelector<HTMLVideoElement>('video.html5-main-video') ??
-      player?.querySelector<HTMLVideoElement>('video') ??
-      null;
-
-    checkShortsAd();
-
-    const isAdShowing = Boolean(
-      player &&
-        (player.classList.contains('ad-showing') ||
-          player.classList.contains('ad-interrupting'))
-    );
-
-    if (!isAdShowing) {
-      clearAdTimer();
-      restorePlayback(video);
-      return;
-    }
-
-    const now = Date.now();
-    if (now - lastActionAt < 120) return;
-    lastActionAt = now;
-
-    if (video) {
-      if (!savedPlayback) {
-        savedPlayback = {
-          muted: video.muted,
-          playbackRate: video.playbackRate || 1,
-        };
-      }
-      video.muted = true;
-      try {
-        if (Number.isFinite(video.duration) && video.duration > 0) {
-          const targetTime = Math.max(0, video.duration - 0.1);
-          if (video.currentTime < targetTime) {
-            video.currentTime = targetTime;
-          }
-        }
-        video.playbackRate = 16;
-      } catch {
-        // Ignore media seek/rate errors on live streams or unready elements
-      }
-    }
-
-    trySkipButtons();
-
-    if (activeAdTimer === null) {
-      activeAdTimer = window.setInterval(evaluatePlayer, 250);
-    }
-  };
-
-  const bindPlayerObserver = (): void => {
-    const player = document.getElementById('movie_player');
-    if (player && player !== observedPlayer) {
-      playerObserver?.disconnect();
-      observedPlayer = player;
-      playerObserver = new MutationObserver(evaluatePlayer);
-      playerObserver.observe(player, {
-        attributes: true,
-        attributeFilter: ['class'],
-        childList: true,
-        subtree: true,
-      });
-    }
-    evaluatePlayer();
-  };
-
-  // Observe document mount only until #movie_player attaches, then disconnect to save CPU
-  let mountObs: MutationObserver | null = null;
 
   const ensureMountObserver = (): void => {
     if (observedPlayer && document.contains(observedPlayer)) {
@@ -376,7 +349,88 @@ function installPlaybackFallback(): void {
     mountObs.observe(document.documentElement, { childList: true, subtree: true });
   };
 
+  const evaluatePlayer = (): void => {
+    resetDetachedPlayer();
+    const player = document.getElementById('movie_player');
+    if (player && player !== observedPlayer) {
+      bindPlayerObserver();
+      return;
+    }
+    if (!player) {
+      clearAdTimer();
+      ensureMountObserver();
+      return;
+    }
+
+    const video =
+      player.querySelector<HTMLVideoElement>('video.html5-main-video') ??
+      player.querySelector<HTMLVideoElement>('video') ??
+      null;
+
+    checkShortsAd();
+
+    const isAdShowing =
+      player.classList.contains('ad-showing') ||
+      player.classList.contains('ad-interrupting');
+
+    if (!isAdShowing) {
+      clearAdTimer();
+      restorePlayback(video);
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastActionAt < 120) return;
+    lastActionAt = now;
+
+    if (video) {
+      if (!savedPlayback || savedPlayback.video !== video) {
+        savedPlayback = {
+          video,
+          muted: video.muted,
+          playbackRate: video.playbackRate || 1,
+        };
+      }
+      video.muted = true;
+      try {
+        if (video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0.5) {
+          const targetTime = Math.max(0, video.duration - 0.1);
+          if (video.currentTime < targetTime) {
+            video.currentTime = targetTime;
+          }
+        }
+        video.playbackRate = 16;
+      } catch {
+        // Ignore media seek/rate errors on live or stitched streams
+      }
+    }
+
+    // Intentionally avoid synthetic skip-button .click() (event.isTrusted === false is ignored and flagged by YouTube)
+    if (activeAdTimer === null) {
+      activeAdTimer = window.setInterval(evaluatePlayer, 250);
+    }
+  };
+
+  const bindPlayerObserver = (): void => {
+    resetDetachedPlayer();
+    const player = document.getElementById('movie_player');
+    if (player && player !== observedPlayer) {
+      playerObserver?.disconnect();
+      observedPlayer = player;
+      playerObserver = new MutationObserver(evaluatePlayer);
+      playerObserver.observe(player, {
+        attributes: true,
+        attributeFilter: ['class'],
+        childList: true,
+        subtree: true,
+      });
+    }
+    evaluatePlayer();
+  };
+
   const onNavigate = (): void => {
+    ensureStyleAttached();
+    resetDetachedPlayer();
     bindPlayerObserver();
     ensureMountObserver();
   };
@@ -387,7 +441,18 @@ function installPlaybackFallback(): void {
     onNavigate();
   }
 
-  window.addEventListener('yt-navigate-finish', onNavigate);
+  for (const evt of [
+    'yt-navigate-start',
+    'yt-navigate-finish',
+    'yt-page-data-updated',
+    'yt-player-updated',
+    'popstate',
+  ]) {
+    window.addEventListener(evt, onNavigate);
+  }
+  // Catch dynamically replaced <video> elements even when YouTube skips SPA navigation events
+  document.addEventListener('play', onNavigate, true);
+  document.addEventListener('loadedmetadata', onNavigate, true);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) onNavigate();
   });
@@ -399,6 +464,6 @@ export default defineUnlistedScript(() => {
   win[GUARD_KEY] = true;
 
   installDataPruners();
-  injectYouTubeStyles();
-  installPlaybackFallback();
+  const ensureStyleAttached = createStyleManager();
+  installPlaybackFallback(ensureStyleAttached);
 });

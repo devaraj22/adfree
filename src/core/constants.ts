@@ -71,7 +71,6 @@ export const UNSUPPORTED_ABP_OPTIONS = new Set([
   'csp',
   'webrtc',
   'popup',
-  'generichide',
   'elemhide',
   'genericblock',
   'header',

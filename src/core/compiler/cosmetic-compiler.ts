@@ -25,10 +25,20 @@ export function buildCosmeticIndex(cosmeticFilters: CosmeticFilterIR[]): Cosmeti
   const globalSet = new Set<string>();
   const scopedRules: CosmeticIndex['scopedRules'] = [];
   const scopedByDomainSets = new Map<string, Set<string>>();
+  const generichideSet = new Set<string>();
   const proceduralRules: ProceduralCosmeticRule[] = [];
   const exceptions: CosmeticIndex['exceptions'] = [];
 
   for (const f of cosmeticFilters) {
+    if (f.isGenerichide) {
+      if (f.excludedDomains.length === 0) {
+        for (const d of f.domains) {
+          generichideSet.add(d.toLowerCase());
+        }
+      }
+      continue;
+    }
+
     if (!isSafeCssSelector(f.selector)) continue;
 
     if (f.isException) {
@@ -74,11 +84,13 @@ export function buildCosmeticIndex(cosmeticFilters: CosmeticFilterIR[]): Cosmeti
   for (const [domain, set] of scopedByDomainSets.entries()) {
     scopedByDomain[domain] = Array.from(set);
   }
+  const generichideDomains = Array.from(generichideSet).sort();
 
   return {
     globalSelectors: Array.from(globalSet),
     scopedRules,
     scopedByDomain,
+    ...(generichideDomains.length > 0 ? { generichideDomains } : {}),
     proceduralRules,
     exceptions,
   };
@@ -89,6 +101,7 @@ export function mergeCosmeticIndices(indices: CosmeticIndex[]): CosmeticIndex {
   const globalSet = new Set<string>();
   const scopedRules: CosmeticIndex['scopedRules'] = [];
   const scopedByDomainSets = new Map<string, Set<string>>();
+  const generichideSet = new Set<string>();
   const proceduralRules: ProceduralCosmeticRule[] = [];
   const exceptions: CosmeticIndex['exceptions'] = [];
 
@@ -111,6 +124,11 @@ export function mergeCosmeticIndices(indices: CosmeticIndex[]): CosmeticIndex {
         }
       }
     }
+    if (idx.generichideDomains) {
+      for (const d of idx.generichideDomains) {
+        generichideSet.add(d.toLowerCase());
+      }
+    }
     proceduralRules.push(...idx.proceduralRules);
     exceptions.push(...idx.exceptions);
   }
@@ -119,11 +137,13 @@ export function mergeCosmeticIndices(indices: CosmeticIndex[]): CosmeticIndex {
   for (const [domain, set] of scopedByDomainSets.entries()) {
     scopedByDomain[domain] = Array.from(set);
   }
+  const generichideDomains = Array.from(generichideSet).sort();
 
   return {
     globalSelectors: Array.from(globalSet),
     scopedRules,
     scopedByDomain,
+    ...(generichideDomains.length > 0 ? { generichideDomains } : {}),
     proceduralRules,
     exceptions,
   };
@@ -166,10 +186,17 @@ export function resolveCosmeticSelectorsFromIndex(
     }
   }
 
+  const isGenericHidden = Boolean(
+    index.generichideDomains?.length &&
+      hostMatchesDomainList(host, index.generichideDomains)
+  );
+
   const active = new Set<string>();
-  for (const sel of index.globalSelectors) {
-    if (!excludedSelectors.has(sel)) {
-      active.add(sel);
+  if (!isGenericHidden) {
+    for (const sel of index.globalSelectors) {
+      if (!excludedSelectors.has(sel)) {
+        active.add(sel);
+      }
     }
   }
 
@@ -187,6 +214,8 @@ export function resolveCosmeticSelectorsFromIndex(
 
   for (const rule of index.scopedRules) {
     if (excludedSelectors.has(rule.selector)) continue;
+    // Generic rules with only exclusions (e.g. ~example.com##.ad) are skipped under $generichide
+    if (isGenericHidden && rule.domains.length === 0) continue;
     const matchesDomain =
       rule.domains.length === 0 || hostMatchesDomainList(host, rule.domains);
     const isExcluded = hostMatchesDomainList(host, rule.excludedDomains);

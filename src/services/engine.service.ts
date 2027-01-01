@@ -357,11 +357,15 @@ export async function syncDynamicScriptlets(
 
     const toRegister: Parameters<typeof browser.scripting.registerContentScripts>[0] = [];
     if (enableScriptlets) {
+      // Keep YouTube free of generic MAIN-world window.open / canRunAds hooks
+      const scriptletExcludeMatches = Array.from(
+        new Set([...excludeMatches, ...YOUTUBE_MATCHES])
+      ).sort();
       toRegister.push({
         id: SCRIPTLET_ID,
         js: ['scriptlets.js'],
         matches: ['http://*/*', 'https://*/*'],
-        ...(excludeMatches.length > 0 ? { excludeMatches } : {}),
+        excludeMatches: scriptletExcludeMatches,
         allFrames: true,
         runAt: 'document_start',
         world: 'MAIN',

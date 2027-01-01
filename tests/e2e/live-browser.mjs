@@ -656,15 +656,15 @@ async function main() {
           const res = await cdp.evalIn(
             tab.sessionId,
             `({
-              hasStyle: Boolean(document.getElementById('adfree-cosmetic-rules')),
+              hasFingerprintId: Boolean(document.getElementById('adfree-cosmetic-rules')),
               adDisplay: getComputedStyle(document.getElementById('ad-test')).display,
               legitDisplay: getComputedStyle(document.getElementById('legit')).display,
             })`
           );
-          return res.hasStyle && res.adDisplay === 'none' ? res : null;
+          return res.adDisplay === 'none' ? res : null;
         }, 'cosmetic stylesheet injection');
 
-        assert.equal(info.hasStyle, true);
+        assert.equal(info.hasFingerprintId, false, 'Cosmetic style must not leak adfree-* ID');
         assert.equal(info.adDisplay, 'none');
         assert.notEqual(info.legitDisplay, 'none');
       } finally {
@@ -752,7 +752,7 @@ async function main() {
 
           assert.equal(cos.customAd, 'none');
           assert.equal(cos.innerPromo, 'none');
-          assert.equal(cos.innerHiddenAttr, '1');
+          assert.equal(cos.innerHiddenAttr, null, 'Procedural hiding must not leak data-adfree-hidden attribute');
           assert.notEqual(cos.outerFeed, 'none', 'Outer wrapper must NOT be hidden by procedural rule');
           assert.notEqual(cos.realContent, 'none', 'Legitimate sibling text must remain visible');
 
@@ -945,12 +945,15 @@ async function main() {
 
         await navigateAndWait(cdp, ytTab.sessionId, 'https://www.youtube.com/watch?v=adfree-test');
 
-        // 1. Verify YouTube global & JSON.parse pruning + CSS hiding
+        // 1. Verify YouTube global & JSON.parse pruning + CSS hiding (without DOM fingerprints or probe tampering)
         const pruned = await waitForCondition(async () => {
           const r = await cdp.evalIn(
             ytTab.sessionId,
             `({
-              hasStyle: Boolean(document.getElementById('adfree-youtube-css')),
+              hasFingerprintId: Boolean(document.getElementById('adfree-youtube-css')),
+              jsonParseName: JSON.parse.name,
+              respJsonName: Response.prototype.json.name,
+              probeKept: 'adPlacements' in JSON.parse('{"adPlacements":[{"probe":true}]}'),
               initHasAds: 'adPlacements' in window.ytInitialPlayerResponse || 'playerAds' in window.ytInitialPlayerResponse || 'adSlots' in window.ytInitialPlayerResponse || 'adBreakHeartbeatParams' in window.ytInitialPlayerResponse,
               initVideoId: window.ytInitialPlayerResponse?.videoDetails?.videoId,
               parsedHasAds: 'adPlacements' in window.__parsedPlayer || 'playerAds' in window.__parsedPlayer,
@@ -959,9 +962,13 @@ async function main() {
               titleDisplay: getComputedStyle(document.getElementById('video-title')).display,
             })`
           );
-          return r.hasStyle ? r : null;
+          return r.adSlotDisplay === 'none' ? r : null;
         }, 'YouTube scriptlet & CSS injection');
 
+        assert.equal(pruned.hasFingerprintId, false, 'YouTube style must not leak adfree-* ID');
+        assert.equal(pruned.jsonParseName, 'parse');
+        assert.equal(pruned.respJsonName, 'json');
+        assert.equal(pruned.probeKept, true, 'Bare probe objects must not be stripped by JSON.parse');
         assert.equal(pruned.initHasAds, false, 'ytInitialPlayerResponse ad fields must be stripped');
         assert.equal(pruned.initVideoId, 'abc123');
         assert.equal(pruned.parsedHasAds, false, 'JSON.parse player ad fields must be stripped');
@@ -1004,10 +1011,12 @@ async function main() {
         await waitForCondition(
           () =>
             failed.filter((e) => e.errorText === 'net::ERR_BLOCKED_BY_CLIENT').length >= 2 &&
-            responses.some((r) => r.url.endsWith('/redirects/noop.js')),
-          'YouTube DNR blocks & ad_status.js noop redirect',
+            responses.some((r) => r.url.endsWith('/redirects/ad_status.js')),
+          'YouTube DNR blocks & ad_status.js stub redirect',
           8000
         );
+        const adStatusVal = await cdp.evalIn(ytTab.sessionId, 'window.google_ad_status');
+        assert.equal(adStatusVal, 1, 'ad_status.js stub must set window.google_ad_status = 1');
         offFail();
         offResp();
 
@@ -1045,7 +1054,7 @@ async function main() {
         );
         assert.equal(playback.duringAd.muted, true, 'Ad must be muted');
         assert.equal(playback.duringAd.playbackRate, 16, 'Ad must fast-forward');
-        assert.ok(playback.duringAd.skipClicks >= 1, 'Skip button must be clicked');
+        assert.equal(playback.duringAd.skipClicks, 0, 'Skip button must not receive synthetic untrusted clicks');
         assert.equal(playback.afterAd.muted, false, 'Original mute state must be restored');
         assert.equal(playback.afterAd.playbackRate, 1.25, 'Original playbackRate must be restored');
 
@@ -1071,11 +1080,11 @@ async function main() {
         const offCheck = await cdp.evalIn(
           ytTab.sessionId,
           `({
-            hasStyle: Boolean(document.getElementById('adfree-youtube-css')),
+            adSlotDisplay: getComputedStyle(document.getElementById('yt-ad-slot')).display,
             initHasAds: 'adPlacements' in window.ytInitialPlayerResponse,
           })`
         );
-        assert.equal(offCheck.hasStyle, false, 'YouTube CSS must NOT inject when disabled');
+        assert.notEqual(offCheck.adSlotDisplay, 'none', 'YouTube CSS must NOT inject when disabled');
         assert.equal(offCheck.initHasAds, true, 'ytInitialPlayerResponse must stay untouched when disabled');
 
         // Restore toggle ON
@@ -1140,7 +1149,7 @@ async function main() {
             sTab.sessionId,
             `({
               canRunAds: window.__canRunAdsAtStart,
-              hasStyle: Boolean(document.getElementById('adfree-cosmetic-rules')),
+              hasStyle: Array.from(document.querySelectorAll('style')).some(s => s.textContent?.includes('display: none !important')),
             })`
           );
           assert.equal(res.canRunAds, undefined, 'Scriptlet must NOT run on allowlisted site');
@@ -1213,7 +1222,7 @@ async function main() {
           const pausedCheck = await cdp.evalIn(
             cTab.sessionId,
             `({
-              hasStyle: Boolean(document.getElementById('adfree-cosmetic-rules')),
+              hasStyle: Array.from(document.querySelectorAll('style')).some(s => s.textContent?.includes('display: none !important')),
               canRunAds: window.canRunAds,
             })`
           );

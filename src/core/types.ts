@@ -79,6 +79,7 @@ export interface CosmeticFilterIR {
   raw: string;
   subscriptionId: string;
   isException: boolean;
+  isGenerichide?: boolean;
   domains: string[];
   excludedDomains: string[];
   selector: string;
@@ -157,6 +158,8 @@ export interface CosmeticIndex {
   }[];
   /** Optional O(1) domain map for scoped rules with only positive domain lists. */
   scopedByDomain?: Record<string, string[]>;
+  /** Domains exempted from generic cosmetic hiding via @@||domain^$generichide. */
+  generichideDomains?: string[];
   proceduralRules: ProceduralCosmeticRule[];
   exceptions: {
     domains: string[];
