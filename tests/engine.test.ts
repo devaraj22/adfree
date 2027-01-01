@@ -419,7 +419,7 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
       r.condition.urlFilter?.includes('instream/ad_status.js')
     );
     expect(adStatusRule?.action.type).toBe('redirect');
-    expect(adStatusRule?.action.redirect?.extensionPath).toBe('/redirects/noop.js');
+    expect(adStatusRule?.action.redirect?.extensionPath).toBe('/redirects/ad_status.js');
 
     const playbackCheck = evaluateNetworkRequest(
       {
@@ -455,6 +455,37 @@ describe('AdFree Core Engine & Bug Fix Verification', () => {
     expect(
       disabledState.dynamicRules.some((r) => r._meta?.subscriptionId === 'youtube-shield')
     ).toBe(false);
+  });
+
+  it('parses and enforces @@||domain^$generichide while preserving domain-specific cosmetic rules', () => {
+    const parsed = parseFilterList(
+      [
+        '@@||www.youtube.com^$generichide',
+        '@@||music.youtube.com^$generichide',
+        '##.global-bait-ad',
+        '~other.example##.negated-generic-ad',
+        'www.youtube.com##ytd-ad-slot-renderer',
+        'www.youtube.com#$#abort()',
+        '||bad.example^$generichide',
+      ].join('\n'),
+      'generichide-test'
+    );
+
+    // Blocking (non-exception) $generichide and snippet rules stay unsupported
+    expect(parsed.unsupported).toHaveLength(2);
+
+    const index = buildCosmeticIndex(parsed.cosmeticFilters);
+    expect(index.generichideDomains).toEqual(['music.youtube.com', 'www.youtube.com']);
+
+    const ytSelectors = resolveCosmeticSelectorsFromIndex(index, 'www.youtube.com');
+    expect(ytSelectors).toEqual(['ytd-ad-slot-renderer']);
+    expect(ytSelectors).not.toContain('.global-bait-ad');
+    expect(ytSelectors).not.toContain('.negated-generic-ad');
+
+    const otherSelectors = resolveCosmeticSelectorsFromIndex(index, 'news.example.com');
+    expect(otherSelectors).toContain('.global-bait-ad');
+    expect(otherSelectors).toContain('.negated-generic-ad');
+    expect(otherSelectors).not.toContain('ytd-ad-slot-renderer');
   });
 
   it('indexes positive scoped cosmetic rules in scopedByDomain and chunks CSS output', () => {

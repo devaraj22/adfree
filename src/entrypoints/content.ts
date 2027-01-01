@@ -5,8 +5,6 @@ import {
   subscribeStorageChanges,
 } from '../services/storage.service';
 
-const STYLE_ELEMENT_ID = 'adfree-cosmetic-rules';
-const HIDDEN_ATTR = 'data-adfree-hidden';
 const PROTECTED_TAGS = new Set(['HTML', 'BODY', 'MAIN', 'HEADER', 'NAV', 'FOOTER']);
 const GENERIC_SELECTOR_RE = /^(?:\*|div|section|article|span)$/i;
 const MAX_GENERIC_TEXT_LENGTH = 2000;
@@ -21,6 +19,9 @@ let activeProceduralRules: ProceduralCosmeticRule[] = [];
 let observer: MutationObserver | null = null;
 let scanScheduled = false;
 let latestCssText = '';
+// Keep references in JS closure instead of attaching extension-named DOM IDs/attributes
+let cosmeticStyleEl: HTMLStyleElement | null = null;
+const hiddenElements = new Set<HTMLElement>();
 let pendingRootCallbacks: ((root: HTMLElement) => void)[] = [];
 let rootObserver: MutationObserver | null = null;
 
@@ -49,30 +50,31 @@ function withDocumentRoot(callback: (root: HTMLElement) => void): void {
 function applyCosmeticStyle(cssText: string): void {
   latestCssText = cssText;
   withDocumentRoot((root) => {
-    const existing = document.getElementById(STYLE_ELEMENT_ID);
-
     if (!latestCssText) {
-      if (existing) existing.remove();
+      if (cosmeticStyleEl) {
+        cosmeticStyleEl.remove();
+        cosmeticStyleEl = null;
+      }
       return;
     }
 
-    const styleEl = existing ?? document.createElement('style');
-    styleEl.id = STYLE_ELEMENT_ID;
-    styleEl.textContent = latestCssText;
+    if (!cosmeticStyleEl) {
+      cosmeticStyleEl = document.createElement('style');
+    }
+    cosmeticStyleEl.textContent = latestCssText;
 
-    if (!existing) {
+    if (!cosmeticStyleEl.isConnected) {
       const parent = document.head ?? root;
-      parent.appendChild(styleEl);
+      parent.appendChild(cosmeticStyleEl);
     }
   });
 }
 
 function restoreProceduralElements(): void {
-  const hidden = document.querySelectorAll<HTMLElement>(`[${HIDDEN_ATTR}="1"]`);
-  hidden.forEach((el) => {
+  for (const el of hiddenElements) {
     el.style.removeProperty('display');
-    el.removeAttribute(HIDDEN_ATTR);
-  });
+  }
+  hiddenElements.clear();
 }
 
 function isProtectedContainer(el: HTMLElement): boolean {
@@ -100,7 +102,7 @@ function runProceduralScan(): void {
     for (let i = 0; i < scanLimit; i++) {
       const el = matches[i];
       if (!(el instanceof HTMLElement)) continue;
-      if (el.getAttribute(HIDDEN_ATTR) === '1') continue;
+      if (hiddenElements.has(el)) continue;
       if (isProtectedContainer(el)) continue;
 
       const rawText = el.textContent ?? '';
@@ -125,7 +127,7 @@ function runProceduralScan(): void {
       if (hasMatchingDescendant) continue;
 
       el.style.setProperty('display', 'none', 'important');
-      el.setAttribute(HIDDEN_ATTR, '1');
+      hiddenElements.add(el);
     }
   }
 }

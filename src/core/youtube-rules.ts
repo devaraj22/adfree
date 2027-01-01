@@ -15,20 +15,21 @@ export function buildYouTubeDnrRules(startingId = 85001): DnrRule[] {
   });
 
   return [
-    // Neutralize YouTube's instream ad_status probe with a no-op JS stub instead of hard-failing
+    // Return a realistic ad_status.js stub setting window.google_ad_status = 1
+    // so YouTube's DCLKSTAT probe sees a normal load (state 1) instead of tampered (state 2)
     {
       id: id++,
       priority: 10,
       action: {
         type: 'redirect',
-        redirect: { extensionPath: '/redirects/noop.js' },
+        redirect: { extensionPath: '/redirects/ad_status.js' },
       },
       condition: {
         urlFilter: '||static.doubleclick.net/instream/ad_status.js',
         isUrlFilterCaseSensitive: false,
         resourceTypes: ['script'],
       },
-      _meta: meta('||static.doubleclick.net/instream/ad_status.js$script,redirect=noopjs'),
+      _meta: meta('||static.doubleclick.net/instream/ad_status.js$script,redirect=ad_status'),
     },
     {
       id: id++,

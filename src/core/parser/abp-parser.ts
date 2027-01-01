@@ -49,6 +49,7 @@ function splitPatternAndOptions(working: string): { pattern: string; optionsStr:
     firstToken === 'removeparam' ||
     firstToken === 'important' ||
     firstToken === 'badfilter' ||
+    firstToken === 'generichide' ||
     firstToken === 'all' ||
     firstToken === 'empty';
 
@@ -270,6 +271,7 @@ export function parseAbpLine(
   let matchCase = false;
   let isImportant = false;
   let isBadfilter = false;
+  let isGenerichide = false;
   let domainType: DnrDomainType | undefined;
   let redirectExtensionPath: string | undefined;
   const removeParamSet = new Set<string>();
@@ -291,6 +293,19 @@ export function parseAbpLine(
 
       if (cleanKey === 'badfilter') {
         isBadfilter = true;
+        continue;
+      }
+
+      if (cleanKey === 'generichide') {
+        if (!isException || negated) {
+          return {
+            raw: line,
+            subscriptionId,
+            lineNumber,
+            reason: '$generichide is only supported on exception rules (@@||domain^$generichide).',
+          };
+        }
+        isGenerichide = true;
         continue;
       }
 
@@ -389,6 +404,46 @@ export function parseAbpLine(
         };
       }
     }
+  }
+
+  if (isGenerichide) {
+    const domains = new Set<string>(initiatorDomainSet);
+    if (pattern) {
+      const stripped = pattern
+        .replace(/^\|\|/, '')
+        .replace(/^https?:\/\//i, '')
+        .replace(/[\^/]$/, '')
+        .replace(/\/\*$/, '')
+        .trim()
+        .toLowerCase();
+      if (!isValidDnrDomain(stripped)) {
+        return {
+          raw: line,
+          subscriptionId,
+          lineNumber,
+          reason: `Unsupported path or wildcard in $generichide rule pattern "${pattern}".`,
+        };
+      }
+      domains.add(stripped);
+    }
+    if (domains.size === 0) {
+      return {
+        raw: line,
+        subscriptionId,
+        lineNumber,
+        reason: '$generichide rule requires a target domain.',
+      };
+    }
+    return {
+      kind: 'cosmetic',
+      raw: line,
+      subscriptionId,
+      isException: true,
+      isGenerichide: true,
+      domains: Array.from(domains),
+      excludedDomains: Array.from(excludedInitiatorDomainSet),
+      selector: '*',
+    };
   }
 
   if (
