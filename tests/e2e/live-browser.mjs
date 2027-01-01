@@ -524,7 +524,11 @@ async function main() {
       assert.equal(state.manifest.short_name, 'AdFree');
       assert.deepEqual([...state.enabledRulesets].sort(), [...EXPECTED_STATIC_RULESETS].sort());
       assert.equal(state.manifest.web_accessible_resources?.[0]?.use_dynamic_url, true);
-      assert.equal(state.badgeText, '');
+      // Newer Chromium returns the internal DNR counter placeholder when displayActionCountAsBadgeText is enabled
+      assert.ok(
+        state.badgeText === '' || state.badgeText === '<<declarativeNetRequestActionCount>>',
+        `Unexpected badgeText when active: ${JSON.stringify(state.badgeText)}`
+      );
 
       const generalScript = state.registeredScripts.find((s) => s.id === 'adfree-scriptlets');
       const ytScript = state.registeredScripts.find((s) => s.id === 'adfree-youtube');
@@ -533,6 +537,11 @@ async function main() {
       assert.equal(generalScript.runAt, 'document_start');
       assert.equal(generalScript.allFrames, true);
       assert.equal(generalScript.persistAcrossSessions, true);
+      assert.ok(
+        generalScript.excludeMatches?.includes('*://*.youtube.com/*') &&
+          generalScript.excludeMatches?.includes('*://*.youtube-nocookie.com/*'),
+        'adfree-scriptlets must exclude YouTube origins'
+      );
       assert.ok(ytScript, 'adfree-youtube should be registered');
       assert.equal(ytScript.world, 'MAIN');
       assert.equal(ytScript.runAt, 'document_start');
