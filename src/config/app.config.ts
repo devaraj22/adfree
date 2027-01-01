@@ -86,7 +86,7 @@ export function getAppMetadata(): AppMetadata {
   return {
     name: 'AdFree',
     shortName: 'AdFree',
-    version: '1.0.1',
+    version: '1.0.2',
     description: 'Local-first network and cosmetic content blocker.',
   };
 }
